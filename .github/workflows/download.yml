@@ -1,0 +1,100 @@
+name: Download MCX 1-second data
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "drive-check = only test the Google Drive link | test = last 2 days | full = everything not yet downloaded"
+        type: choice
+        options: [drive-check, test, full]
+        default: test
+      include_options:
+        description: "Also download options (ATM +/- 2 strikes). Untick for futures only."
+        type: boolean
+        default: true
+
+# One run at a time, so two runs can never overwrite each other's progress file.
+concurrency:
+  group: breeze-download
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      DEST: ${{ inputs.mode == 'full' && 'Breeze_MCX_1sec' || 'Breeze_MCX_1sec_test' }}
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rclone
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+
+      - name: Check Google Drive access
+        run: |
+          if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
+            echo "The secret RCLONE_DRIVE_TOKEN is missing. Add it in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          rclone lsd gdrive: --max-depth 1 > /dev/null
+          echo "Google Drive link works."
+
+      - name: Drive check only
+        if: inputs.mode == 'drive-check'
+        run: |
+          mkdir -p out/CRUDE
+          echo "Drive link test $(date -u)" > out/CRUDE/_drive_check.txt
+          rclone copy out "gdrive:$DEST"
+          echo "Files now in Drive folder $DEST/CRUDE:"
+          rclone lsf "gdrive:$DEST/CRUDE"
+
+      - uses: actions/setup-python@v5
+        if: inputs.mode != 'drive-check'
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        if: inputs.mode != 'drive-check'
+        run: pip install breeze-connect pandas
+
+      - name: Restore progress from Drive
+        id: restore
+        if: inputs.mode != 'drive-check'
+        run: |
+          mkdir -p out/CRUDE
+          set +e
+          rclone copy "gdrive:$DEST/CRUDE" out/CRUDE --max-depth 1 --include "manifest.txt" --include "expiries.json"
+          rc=$?
+          set -e
+          if [ $rc -eq 3 ]; then
+            echo "No earlier progress found (first run)."
+          elif [ $rc -ne 0 ]; then
+            echo "Could not read earlier progress from Drive (rclone exit code $rc). Stopping so progress is not overwritten."
+            exit $rc
+          fi
+          ls -la out/CRUDE
+
+      - name: Download from Breeze
+        if: inputs.mode != 'drive-check'
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ secrets.BREEZE_SESSION_TOKEN }}
+          OUT_DIR: out
+          END_DATE: auto
+          TEST_DAYS: ${{ inputs.mode == 'test' && '2' || '' }}
+          INCLUDE_OPTIONS: ${{ inputs.include_options }}
+        run: python breeze_mcx_1sec.py
+
+      # Runs even if the download step stopped early, so partial progress is never lost.
+      - name: Upload new data and progress to Drive
+        if: always() && inputs.mode != 'drive-check' && steps.restore.outcome == 'success'
+        run: |
+          rclone copy out "gdrive:$DEST" --transfers 8 --exclude "*.tmp" --stats-one-line --stats 60s
+          echo "Uploaded to Google Drive folder: $DEST"
