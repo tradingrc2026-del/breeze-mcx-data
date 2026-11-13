@@ -12,6 +12,11 @@ on:
         description: "Also download options (ATM +/- 2 strikes). Untick for futures only."
         type: boolean
         default: true
+      session_token:
+        description: "Today's Breeze session token (optional; if empty, the BREEZE_SESSION_TOKEN secret is used)"
+        type: string
+        required: false
+        default: ""
 
 # One run at a time, so two runs can never overwrite each other's progress file.
 concurrency:
@@ -63,6 +68,12 @@ jobs:
         if: inputs.mode != 'drive-check'
         run: pip install breeze-connect pandas
 
+      - name: Hide the session token from logs
+        if: inputs.mode != 'drive-check' && inputs.session_token != ''
+        env:
+          TOK: ${{ inputs.session_token }}
+        run: echo "::add-mask::$TOK"
+
       - name: Restore progress from Drive
         id: restore
         if: inputs.mode != 'drive-check'
@@ -85,7 +96,7 @@ jobs:
         env:
           BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
           BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
-          BREEZE_SESSION_TOKEN: ${{ secrets.BREEZE_SESSION_TOKEN }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token || secrets.BREEZE_SESSION_TOKEN }}
           OUT_DIR: out
           END_DATE: auto
           TEST_DAYS: ${{ inputs.mode == 'test' && '2' || '' }}

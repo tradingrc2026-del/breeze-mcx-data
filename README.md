@@ -3,7 +3,7 @@
 Downloads **1-second MCX Crude Oil history** (futures, plus options at ATM +/- 2 strikes) from the
 ICICI Direct Breeze API and stores it in **Google Drive**, using GitHub Actions. Nothing is kept in this repo.
 
-## One-time setup (4 secrets)
+## One-time setup (3 secrets)
 
 Repo > **Settings > Secrets and variables > Actions > New repository secret**
 
@@ -12,7 +12,7 @@ Repo > **Settings > Secrets and variables > Actions > New repository secret**
 | `BREEZE_API_KEY` | Your Breeze API key |
 | `BREEZE_API_SECRET` | Your Breeze secret key |
 | `RCLONE_DRIVE_TOKEN` | Google Drive access token (see below) |
-| `BREEZE_SESSION_TOKEN` | Changes **every day** (see "Daily routine") |
+| `BREEZE_SESSION_TOKEN` | Optional. Changes **every day**; you can instead type it into the run dialog (see "Daily routine") |
 
 **Getting `RCLONE_DRIVE_TOKEN`** (once, on your own PC):
 1. Download rclone from rclone.org/downloads and unzip it.
@@ -25,8 +25,10 @@ You can revoke this access any time at myaccount.google.com/permissions.
 ## Daily routine
 
 1. Get today's session token from the Breeze login page (`https://api.icicidirect.com/apiuser/login?api_key=YOUR_KEY`, the number after `apisession=`).
-2. Update the `BREEZE_SESSION_TOKEN` secret with it.
-3. **Actions > Download MCX 1-second data > Run workflow**, pick a mode, run.
+2. Either give it to Claude, who starts the run for you, or do it yourself: **Actions > Download MCX 1-second data > Run workflow**, paste the token into the `session_token` box, pick a mode, run.
+   (Alternatively leave that box empty and keep the `BREEZE_SESSION_TOKEN` secret updated each day.)
+
+The token is masked in the logs, but the value you type into the run dialog is stored with the run's details. This is a private repo and the token expires the same day.
 
 ## Modes
 
