@@ -1,0 +1,96 @@
+name: Download Index 1-second data (Nifty, Bank Nifty, Sensex)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe = 4-call check of the index codes | test = last 2 days | full = everything not yet downloaded"
+        type: choice
+        options: [probe, test, full]
+        default: probe
+      symbols:
+        description: "Indices to download"
+        type: string
+        default: "NIFTY,BANKNIFTY,SENSEX"
+      session_token:
+        description: "Today's Breeze session token (optional; if empty, the BREEZE_SESSION_TOKEN secret is used)"
+        type: string
+        required: false
+        default: ""
+
+# Same group as the MCX workflow: both share one Breeze API key and its 5,000 calls/day,
+# so only one of them runs at a time.
+concurrency:
+  group: breeze-download
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      DEST: ${{ inputs.mode == 'full' && 'Breeze_Index_1sec' || 'Breeze_Index_1sec_test' }}
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hide the session token from logs
+        if: inputs.session_token != ''
+        env:
+          TOK: ${{ inputs.session_token }}
+        run: echo "::add-mask::$TOK"
+
+      - name: Install rclone
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: pip install breeze-connect pandas pyarrow
+
+      - name: List what is already on Drive
+        id: restore
+        run: |
+          if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
+            echo "The secret RCLONE_DRIVE_TOKEN is missing."; exit 1
+          fi
+          set +e
+          rclone lsf -R --files-only "gdrive:$DEST" > already_on_drive.txt
+          rc=$?
+          set -e
+          if [ $rc -eq 3 ]; then
+            echo "Nothing on Drive yet (first run)."; : > already_on_drive.txt
+          elif [ $rc -ne 0 ]; then
+            echo "Could not read Drive (rclone exit code $rc)."; exit $rc
+          fi
+          echo "Files already on Drive: $(wc -l < already_on_drive.txt)"
+
+      - name: Download from Breeze
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token || secrets.BREEZE_SESSION_TOKEN }}
+          SYMBOLS: ${{ inputs.symbols }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "$MODE" in
+            probe) python breeze_index_1sec.py --probe --symbols "$SYMBOLS" ;;
+            test)  python breeze_index_1sec.py --out out_index --skip-list already_on_drive.txt --symbols "$SYMBOLS" --last-days 2 ;;
+            full)  python breeze_index_1sec.py --out out_index --skip-list already_on_drive.txt --symbols "$SYMBOLS" --newest-first ;;
+          esac
+
+      # Runs even if the download stopped early, so finished days are never lost.
+      - name: Upload new files to Drive
+        if: always() && inputs.mode != 'probe' && steps.restore.outcome == 'success'
+        run: |
+          if [ -d out_index ]; then
+            rclone copy out_index "gdrive:$DEST" --transfers 8 --exclude "*.tmp" --stats-one-line --stats 60s
+            echo "Uploaded to Google Drive folder: $DEST"
+          fi

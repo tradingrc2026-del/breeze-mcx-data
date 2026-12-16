@@ -53,3 +53,33 @@ Load a file with `pandas.read_csv(path)`; the `.gz` is read automatically.
 - Months for which Breeze has no contract data are skipped and re-checked every 14 days.
 - Tests: `python tests/test_sim.py` (runs against a simulated Breeze server, no login needed).
 - Private repos get 2,000 free Actions minutes per month; a full daily run takes about an hour.
+
+---
+
+# Index 1-second data: Nifty, Bank Nifty, Sensex
+
+A second workflow, **Download Index 1-second data**, downloads 1-second OHLC for the NIFTY, BANK NIFTY (`CNXBAN`) and SENSEX (`BSESEN`) spot indices. It uses the same three secrets as the MCX workflow, so there's no extra setup.
+
+**Modes**
+- `probe`: about 4 calls. Prints the first rows for each index, to confirm the codes work. Run this first.
+- `test`: last 2 trading days into the Drive folder `Breeze_Index_1sec_test`.
+- `full`: everything not yet on Drive (about 3 years, which is Breeze's limit for 1-second data), newest first, into `Breeze_Index_1sec`. Stops at about 4,800 calls; run again the next day and it continues where it stopped.
+
+**What lands in Drive**: one Parquet file per index per day, about 22,500 rows (09:15:00–15:30:00):
+```
+Breeze_Index_1sec/NIFTY/2025/NIFTY_2025-02-03.parquet
+Breeze_Index_1sec/BANKNIFTY/...   Breeze_Index_1sec/SENSEX/...
+```
+
+**Budget**: about 23 calls per index per day. A full 3-year backfill is about 51,000 calls, roughly 11 daily runs. **The MCX and index workflows share one API key's 5,000 calls/day**, so on a given day run one or the other, not both. Both use the same lock, so they never run at the same time.
+
+**Loading for backtests** (after syncing the Drive folder to your PC):
+```python
+from load_index_data import load
+df = load("NIFTY", "2025-01-01", "2025-03-31", root="G:/My Drive/Breeze_Index_1sec")          # 1-second
+m1 = load("BANKNIFTY", "2025-01-01", "2025-01-31", "1min", root="G:/My Drive/Breeze_Index_1sec")
+```
+
+**Run on a PC instead**: put `BREEZE_API_KEY` / `BREEZE_API_SECRET` in a `breeze.env` file next to the script. Then run `python breeze_index_1sec.py --out "G:/My Drive/Breeze_Index_1sec"`; it asks for the day's token.
+
+Tests: `python tests/test_index_sim.py` (simulated Breeze server).

@@ -2,3 +2,7 @@ out/
 __pycache__/
 *.csv.gz
 *.tmp
+out_index/
+already_on_drive.txt
+breeze.env
+*.parquet
