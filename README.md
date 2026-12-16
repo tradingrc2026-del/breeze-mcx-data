@@ -83,3 +83,11 @@ m1 = load("BANKNIFTY", "2025-01-01", "2025-01-31", "1min", root="G:/My Drive/Bre
 **Run on a PC instead**: put `BREEZE_API_KEY` / `BREEZE_API_SECRET` in a `breeze.env` file next to the script. Then run `python breeze_index_1sec.py --out "G:/My Drive/Breeze_Index_1sec"`; it asks for the day's token.
 
 Tests: `python tests/test_index_sim.py` (simulated Breeze server).
+
+## If `rclone authorize` says "Access blocked: rate_limit_exceeded"
+rclone's shared Google sign-in is busy. Either try again in a few hours, or use your own Google client ID (free, about 10 minutes):
+1. console.cloud.google.com → create a project → **APIs & Services → Library** → enable **Google Drive API**.
+2. **OAuth consent screen**: External, app name anything, your Gmail as support and test user. Then **Publish app**, so the token doesn't expire after 7 days.
+3. **Credentials → Create credentials → OAuth client ID → Desktop app** → copy the Client ID and Client secret.
+4. On your PC: `rclone authorize "drive" "CLIENT_ID" "CLIENT_SECRET"`. If Google warns "app not verified", click Advanced → Continue. Copy the `{"access_token":...}` block it prints.
+5. Add these repo secrets: `RCLONE_DRIVE_TOKEN` (that block), `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`.
