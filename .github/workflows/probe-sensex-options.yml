@@ -1,0 +1,54 @@
+name: Probe SENSEX options 1-second data
+
+# Runs on a push to the probe branch (and by hand from the Actions tab once on main).
+# About 35 Breeze calls; prints results to the log only, writes nothing to Drive.
+on:
+  push:
+    branches: [probe-sensex-options]
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Comma-separated days to probe"
+        type: string
+        default: "2026-12-17,2026-06-01,2025-12-17"
+      session_token:
+        description: "Today's Breeze session token (optional; else the BREEZE_SESSION_TOKEN secret)"
+        type: string
+        required: false
+        default: ""
+
+# Shares the Breeze API key's daily limit with the other downloads: one run at a time.
+concurrency:
+  group: breeze-download
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hide the session token from logs
+        if: github.event_name == 'workflow_dispatch' && inputs.session_token != ''
+        env:
+          TOK: ${{ inputs.session_token }}
+        run: echo "::add-mask::$TOK"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: pip install breeze-connect pandas pyarrow
+
+      - name: Probe Breeze for SENSEX option 1-second data
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token || secrets.BREEZE_SESSION_TOKEN }}
+          DAYS: ${{ inputs.days || '2026-12-17,2026-06-01,2025-12-17' }}
+        run: python breeze_sensex_opt_probe.py --days "$DAYS"
