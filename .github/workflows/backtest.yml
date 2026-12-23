@@ -1,0 +1,84 @@
+name: Backtest on 1-second data
+
+# Actions -> "Backtest on 1-second data" -> Run workflow. No Breeze token needed: it reads
+# the data already on Google Drive, runs the strategy at 1-second AND 1-minute resolution
+# (to show what minute candles miss), and saves results to Drive and as a run artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      strategy:
+        description: "Strategy file in strategies/"
+        default: "sensex_straddle_sl_cost"
+      start:
+        description: "From date YYYY-MM-DD (blank = all option data)"
+        default: ""
+      end:
+        description: "To date YYYY-MM-DD (blank = all)"
+        default: ""
+      broker:
+        description: "Charges: IIFL, SHOONYA or NONE"
+        default: "IIFL"
+      params:
+        description: "Overrides, space separated, e.g. sl_pct=0.3 entry_time=09:30:00"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+      RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install -q pandas pyarrow
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+
+      - name: Get data from Google Drive
+        run: |
+          mkdir -p data
+          rclone copy gdrive:Breeze_SENSEX_OPT_1sec data/Breeze_SENSEX_OPT_1sec --transfers 8
+          # index files only for the days that have option data
+          find data/Breeze_SENSEX_OPT_1sec -name 'SENSEX_OPT_*.parquet' \
+            | sed -E 's#.*SENSEX_OPT_(([0-9]{4})-[0-9]{2}-[0-9]{2}).parquet#SENSEX/\2/SENSEX_\1.parquet#' > index_files.txt
+          rclone copy gdrive:Breeze_Index_1sec data/Breeze_Index_1sec --files-from index_files.txt --transfers 8 || true
+          echo "Option days: $(wc -l < index_files.txt)"; du -sh data
+
+      - name: Run backtest (1-second and 1-minute)
+        env:
+          STRATEGY: ${{ inputs.strategy }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          BROKER: ${{ inputs.broker }}
+          PARAMS: ${{ inputs.params }}
+        run: |
+          ARGS="--strategy $STRATEGY --data data --out results --broker $BROKER"
+          [ -n "$START" ] && ARGS="$ARGS --start $START"
+          [ -n "$END" ] && ARGS="$ARGS --end $END"
+          for kv in $PARAMS; do ARGS="$ARGS --set $kv"; done
+          python run_backtest.py $ARGS --resolution 1s
+          python run_backtest.py $ARGS --resolution 1min
+          cat results/summary_*_1s.md >> "$GITHUB_STEP_SUMMARY"
+          echo -e "\n---\n" >> "$GITHUB_STEP_SUMMARY"
+          cat results/summary_*_1min.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backtest-results
+          path: results
+
+      - name: Save results to Google Drive
+        run: |
+          DEST="gdrive:Backtests/$(date +%Y-%m-%d_%H%M)_${{ inputs.strategy }}"
+          rclone copy results "$DEST" && echo "Saved to Drive: ${DEST#gdrive:}"
