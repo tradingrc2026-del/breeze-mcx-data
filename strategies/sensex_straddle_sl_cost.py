@@ -71,6 +71,7 @@ def run_day(store, day: dt.date, p: dict, resolution: str = "1s"):
             return [], f"no data for {atm}{right}"
         leg = Leg(f"{atm}{right}", bars, atm, right, "S", p["lots"], p["lot_size"],
                   sl_pct=p["sl_pct"], tsl_pct=p["tsl_pct"], tsl_mode=p["tsl_mode"],
+                  tsl_lock=p.get("tsl_lock", 0.01), tsl_step=p.get("tsl_step", 0.01),
                   slippage=p["slippage"])
         if not leg.enter(bars.index_at(t_in)):
             return [], f"no price for {atm}{right} at entry"

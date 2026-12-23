@@ -28,7 +28,11 @@ class Leg:
     lot_size: int
     sl_pct: float | None = None      # 0.40 = stop at entry + 40%
     tsl_pct: float | None = None     # trailing distance, 0.40 = 40%
-    tsl_mode: str = "entry"          # "entry": trail by 40% of ENTRY price; "price": 40% of best price
+    tsl_mode: str = "entry"          # "entry": trail by 40% of ENTRY price; "price": 40% of best price;
+                                     # "tradetron": Leg TSL tsl-pct (activate at tsl_pct profit,
+                                     # lock tsl_lock profit, then +tsl_step TSL per +tsl_step profit)
+    tsl_lock: float = 0.01
+    tsl_step: float = 0.01
     slippage: float = 0.0            # rupees per unit, against us on every fill
     entry_i: int | None = None
     entry_px: float = math.nan
@@ -61,7 +65,12 @@ class Leg:
         if self.sl_pct is not None:
             lv = min(lv, self.entry_px * (1 + self.sl_pct))
         if self.tsl_pct is not None and np.isfinite(self.best):
-            if self.tsl_mode == "entry":
+            if self.tsl_mode == "tradetron":
+                profit = (self.entry_px - self.best) / self.entry_px      # short leg profit, fraction
+                if profit >= self.tsl_pct:
+                    steps = math.floor((profit - self.tsl_pct) / self.tsl_step + 1e-9)
+                    lv = min(lv, self.entry_px * (1 - self.tsl_lock - steps * self.tsl_step))
+            elif self.tsl_mode == "entry":
                 lv = min(lv, self.best + self.tsl_pct * self.entry_px)
             else:
                 lv = min(lv, self.best * (1 + self.tsl_pct))
