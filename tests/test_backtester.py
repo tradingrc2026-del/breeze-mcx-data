@@ -35,7 +35,7 @@ write_day(B, [("09:15:00",200),("09:20:00",200),("10:00:00",100),("11:00:00",190
              [("09:15:00",200),("09:20:00",200),("09:30:00",180),("15:30:00",180)])
 write_day(C, [("09:15:00",200),("15:30:00",200)], [("09:15:00",200),("15:30:00",200)])
 
-st = DataStore(root); p = {**S.DEFAULTS, "slippage": 0.0}
+st = DataStore(root); p = {**S.DEFAULTS, "slippage": 0.0, "tsl_pct": 0.40}
 for d in (A, B, C):
     legs, note = S.run_day(st, d, p)
     print(d, note, [(L.name, round(L.entry_px,2), round(L.exit_px,2), L.reason, str(L.bars.times[L.exit_i].time())) for L in legs])

@@ -3,7 +3,9 @@
 Rules, as configured on Tradetron:
   * Mon, Tue, Thu, Fri at 09:20: sell 1 lot ATM CE + 1 lot ATM PE, current weekly expiry
     (ATM = SENSEX spot rounded to the nearest 100)
-  * each leg: 40% stop-loss and 40% trailing stop-loss
+  * each leg: fixed 40% stop-loss on its entry premium (no trailing SL, per the user).
+    Note: the Tradetron template's leg-exit conditions also contain a "Leg TSL 40%"
+    clause; set tsl_pct=0.4 to test that version.
   * when one leg's SL/TSL hits, the other leg also exits if its price comes back to its
     entry price (stop moved to cost); its own SL/TSL stays active too
   * no re-entry; everything still open is closed at 15:25
@@ -21,8 +23,8 @@ DEFAULTS = dict(
     lots=1,
     lot_size=20,                # SENSEX lot size (Dec 2026)
     sl_pct=0.40,
-    tsl_pct=0.40,
-    tsl_mode="entry",           # trail by 40% of entry premium below the lowest price seen
+    tsl_pct=None,               # no trailing SL (set 0.4 to add one)
+    tsl_mode="entry",           # if used: trail by tsl_pct of entry premium below the lowest price seen
     strike_step=100,
     slippage=0.5,               # rupees per unit on every fill
     sl_to_cost=True,
