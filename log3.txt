@@ -1,0 +1,472 @@
+﻿2026-12-23T13:03:52.5863645Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {4ae0835a-2855-427e-a05e-822d6b85d98c}
+Region: eastus
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261214.36.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+Complete job name: backtest
+##[group]Run actions/checkout@v4
+with:
+  repository: tradingrc2026-del/breeze-mcx-data
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ***
+##[endgroup]
+Syncing repository: tradingrc2026-del/breeze-mcx-data
+##[group]Getting Git version info
+Working directory is '/home/runner/work/breeze-mcx-data/breeze-mcx-data'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/49a3eca5-d1fb-4659-912e-3dab66df317e' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/breeze-mcx-data/breeze-mcx-data
+Deleting the contents of '/home/runner/work/breeze-mcx-data/breeze-mcx-data'
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/breeze-mcx-data/breeze-mcx-data
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/breeze-mcx-data/breeze-mcx-data/.git/
+[command]/usr/bin/git remote add origin https://github.com/tradingrc2026-del/breeze-mcx-data
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +1193f7dc39a6bc58376beff0a111fb2261efaadf:refs/remotes/origin/main
+From https://github.com/tradingrc2026-del/breeze-mcx-data
+ * [new ref]         1193f7dc39a6bc58376beff0a111fb2261efaadf -> origin/main
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Switched to a new branch 'main'
+branch 'main' set up to track 'origin/main'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+1193f7dc39a6bc58376beff0a111fb2261efaadf
+##[group]Run actions/setup-python@v5
+with:
+  python-version: 3.12
+  check-latest: false
+  token: ***
+  update-environment: true
+  allow-prereleases: false
+  freethreaded: false
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ***
+##[endgroup]
+##[group]Installed versions
+(node:2073) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Successfully set up CPython (3.12.16)
+##[endgroup]
+##[group]Run pip install -q pandas pyarrow
+[36;1mpip install -q pandas pyarrow[0m
+[36;1msudo apt-get update -qq && sudo apt-get install -y -qq rclone[0m
+shell: /usr/bin/bash -e {0}
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ***
+  pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+  PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+  Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+##[endgroup]
+Selecting previously unselected package rclone.
+(Reading database ... 
+(Reading database ... 5%
+(Reading database ... 10%
+(Reading database ... 15%
+(Reading database ... 20%
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 214874 files and directories currently installed.)
+Preparing to unpack .../rclone_1.60.1+dfsg-4ubuntu3.2_amd64v3.deb ...
+Unpacking rclone (1.60.1+dfsg-4ubuntu3.2) ...
+Setting up rclone (1.60.1+dfsg-4ubuntu3.2) ...
+Processing triggers for man-db (2.13.1-1build1) ...
+Not building database; man-db/auto-update is not 'true'.
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+##[group]Run mkdir -p data
+[36;1mmkdir -p data[0m
+[36;1mrclone copy gdrive:Breeze_SENSEX_OPT_1sec data/Breeze_SENSEX_OPT_1sec --transfers 8[0m
+[36;1m# index files only for the days that have option data[0m
+[36;1mfind data/Breeze_SENSEX_OPT_1sec -name 'SENSEX_OPT_*.parquet' \[0m
+[36;1m  | sed -E 's#.*SENSEX_OPT_(([0-9]{4})-[0-9]{2}-[0-9]{2}).parquet#SENSEX/\2/SENSEX_\1.parquet#' > index_files.txt[0m
+[36;1mrclone copy gdrive:Breeze_Index_1sec data/Breeze_Index_1sec --files-from index_files.txt --transfers 8 || true[0m
+[36;1mecho "Option days: $(wc -l < index_files.txt)"; du -sh data[0m
+shell: /usr/bin/bash -e {0}
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ***
+  pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+  PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+  Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+##[endgroup]
+<5>NOTICE: Config file "/home/runner/.config/rclone/rclone.conf" not found - using defaults
+<5>NOTICE: Config file "/home/runner/.config/rclone/rclone.conf" not found - using defaults
+Option days: 12
+75M	data
+##[group]Run ARGS="--strategy $STRATEGY --data data --out results --broker $BROKER"
+[36;1mARGS="--strategy $STRATEGY --data data --out results --broker $BROKER"[0m
+[36;1m[ -n "$START" ] && ARGS="$ARGS --start $START"[0m
+[36;1m[ -n "$END" ] && ARGS="$ARGS --end $END"[0m
+[36;1mfor kv in $PARAMS; do ARGS="$ARGS --set $kv"; done[0m
+[36;1mpython run_backtest.py $ARGS --resolution 1s[0m
+[36;1mpython run_backtest.py $ARGS --resolution 1min[0m
+[36;1mcat results/summary_*_1s.md >> "$GITHUB_STEP_SUMMARY"[0m
+[36;1mecho -e "\n---\n" >> "$GITHUB_STEP_SUMMARY"[0m
+[36;1mcat results/summary_*_1min.md >> "$GITHUB_STEP_SUMMARY"[0m
+shell: /usr/bin/bash -e {0}
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ***
+  pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+  PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+  Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+  STRATEGY: sensex_straddle_sl_cost
+  START: 
+  END: 
+  BROKER: IIFL
+  PARAMS: tsl_pct=0.4 tsl_mode=tradetron
+##[endgroup]
+2026-12-03 Thu  net ₹    2,827  ATM 84100 (spot 84058), expiry 2026-12-03
+       84100CE  in 09:20:00 @235.65   out 15:25:00 @0.8      EXIT 15:25 net ₹4,686
+       84100PE  in 09:20:00 @228.7    out 09:21:46 @320.95   SL         net ₹-1,859
+2026-12-04 Fri  net ₹   -1,057  ATM 83300 (spot 83312), expiry 2026-12-10
+       83300CE  in 09:20:00 @838.3    out 10:39:22 @1177.6   SL         net ₹-6,830
+       83300PE  in 09:20:00 @656.55   out 15:25:00 @366.35   EXIT 15:25 net ₹5,773
+2026-12-07 Mon  net ₹    1,960  ATM 84100 (spot 84056), expiry 2026-12-10
+       84100CE  in 09:20:00 @618.5    out 15:25:00 @710.75   EXIT 15:25 net ₹-1,877
+       84100PE  in 09:20:00 @573.5    out 15:25:00 @380.25   EXIT 15:25 net ₹3,838
+2026-12-08 Tue  net ₹   -1,109  ATM 84400 (spot 84416), expiry 2026-12-10
+       84400CE  in 09:20:00 @506.25   out 10:15:01 @713.1    SL         net ₹-4,165
+       84400PE  in 09:20:00 @432.9    out 15:25:00 @279.05   EXIT 15:25 net ₹3,056
+2026-12-09 Wed  net ₹        0  not a trading weekday for this strategy
+2026-12-10 Thu  net ₹   -1,916  ATM 84600 (spot 84593), expiry 2026-12-10
+       84600CE  in 09:20:00 @227.55   out 09:28:57 @320.05   SL         net ₹-1,864
+       84600PE  in 09:20:00 @237.15   out 09:37:43 @239.1    COST       net ₹-52
+2026-12-11 Fri  net ₹    1,787  ATM 83600 (spot 83590), expiry 2026-12-17
+       83600CE  in 09:20:00 @757.6    out 12:36:59 @1063.1   SL         net ₹-6,150
+       83600PE  in 09:20:00 @653.85   out 15:25:00 @255.5    EXIT 15:25 net ₹7,938
+2026-12-14 Mon  net ₹   -1,514  ATM 84600 (spot 84587), expiry 2026-12-17
+       84600CE  in 09:20:00 @606.2    out 15:25:00 @455.05   EXIT 15:25 net ₹2,994
+       84600PE  in 09:20:00 @553.1    out 12:06:00 @777.0    SL         net ₹-4,508
+2026-12-15 Tue  net ₹   -1,898  ATM 84800 (spot 84840), expiry 2026-12-17
+       84800CE  in 09:20:00 @525.45   out 13:21:21 @455.3    TSL        net ₹1,377
+       84800PE  in 09:20:00 @397.65   out 09:33:10 @560.25   SL         net ₹-3,274
+2026-12-16 Wed  net ₹        0  not a trading weekday for this strategy
+2026-12-17 Thu  net ₹   -1,352  ATM 83200 (spot 83168), expiry 2026-12-17
+       83200CE  in 09:20:00 @159.75   out 09:24:06 @224.15   SL         net ₹-1,298
+       83200PE  in 09:20:00 @215.6    out 09:26:48 @217.65   COST       net ₹-53
+2026-12-18 Fri  net ₹      944  ATM 83300 (spot 83287), expiry 2026-12-24
+       83300CE  in 09:20:00 @670.65   out 10:52:41 @939.41   SL         net ₹-5,411
+       83300PE  in 09:20:00 @583.0    out 15:25:00 @263.9    EXIT 15:25 net ₹6,355
+
+# sensex_straddle_sl_cost — 1s data — IIFL charges
+
+Period: 2026-12-03 to 2026-12-18  |  trading days with a trade: 10
+
+| Metric | Value |
+|---|---|
+| Net P&L (after charges) | ₹-1,328 |
+| Gross P&L | ₹-828 |
+| Charges | ₹499 |
+| Return on ₹250,000 | -0.53% |
+| Winning days | 4 of 10 (40%) |
+| Average day | ₹-133 |
+| Best day | ₹2,827 (2026-12-03) |
+| Worst day | ₹-1,916 (2026-12-10) |
+| Max drawdown | ₹-6,002 |
+
+**How legs exited**
+
+| Exit | Legs |
+|---|---|
+| SL | 9 |
+| EXIT 15:25 | 8 |
+| COST | 2 |
+| TSL | 1 |
+
+**Day by day**
+
+| Date | Net ₹ | Legs | Note |
+|---|---|---|---|
+| 2026-12-03 | 2,827 | 84100CE 235.65→0.8 EXIT 15:25 15:25:00 84100PE 228.7→320.95 SL 09:21:46 | ATM 84100 (spot 84058), expiry 2026-12-03 |
+| 2026-12-04 | -1,057 | 83300CE 838.3→1177.6 SL 10:39:22 83300PE 656.55→366.35 EXIT 15:25 15:25:00 | ATM 83300 (spot 83312), expiry 2026-12-10 |
+| 2026-12-07 | 1,960 | 84100CE 618.5→710.75 EXIT 15:25 15:25:00 84100PE 573.5→380.25 EXIT 15:25 15:25:00 | ATM 84100 (spot 84056), expiry 2026-12-10 |
+| 2026-12-08 | -1,109 | 84400CE 506.25→713.1 SL 10:15:01 84400PE 432.9→279.05 EXIT 15:25 15:25:00 | ATM 84400 (spot 84416), expiry 2026-12-10 |
+| 2026-12-09 | 0 |  | not a trading weekday for this strategy |
+| 2026-12-10 | -1,916 | 84600CE 227.55→320.05 SL 09:28:57 84600PE 237.15→239.1 COST 09:37:43 | ATM 84600 (spot 84593), expiry 2026-12-10 |
+| 2026-12-11 | 1,787 | 83600CE 757.6→1063.1 SL 12:36:59 83600PE 653.85→255.5 EXIT 15:25 15:25:00 | ATM 83600 (spot 83590), expiry 2026-12-17 |
+| 2026-12-14 | -1,514 | 84600CE 606.2→455.05 EXIT 15:25 15:25:00 84600PE 553.1→777.0 SL 12:06:00 | ATM 84600 (spot 84587), expiry 2026-12-17 |
+| 2026-12-15 | -1,898 | 84800CE 525.45→455.3 TSL 13:21:21 84800PE 397.65→560.25 SL 09:33:10 | ATM 84800 (spot 84840), expiry 2026-12-17 |
+| 2026-12-16 | 0 |  | not a trading weekday for this strategy |
+| 2026-12-17 | -1,352 | 83200CE 159.75→224.15 SL 09:24:06 83200PE 215.6→217.65 COST 09:26:48 | ATM 83200 (spot 83168), expiry 2026-12-17 |
+| 2026-12-18 | 944 | 83300CE 670.65→939.41 SL 10:52:41 83300PE 583.0→263.9 EXIT 15:25 15:25:00 | ATM 83300 (spot 83287), expiry 2026-12-24 |
+
+Parameters: entry_time=09:20:00, exit_time=15:25:00, weekdays=[0, 1, 3, 4], lots=1, lot_size=20, sl_pct=0.4, tsl_pct=0.4, tsl_mode=tradetron, strike_step=100, slippage=0.5, sl_to_cost=True
+
+2026-12-03 Thu  net ₹    2,858  ATM 84100 (spot 84067), expiry 2026-12-03
+       84100CE  in 09:20:00 @235.0    out 15:25:00 @0.85     EXIT 15:25 net ₹4,672
+       84100PE  in 09:20:00 @223.75   out 09:21:00 @313.75   SL         net ₹-1,814
+2026-12-04 Fri  net ₹   -1,450  ATM 83300 (spot 83345), expiry 2026-12-10
+       83300CE  in 09:20:00 @854.15   out 10:39:00 @1196.31  SL         net ₹-6,888
+       83300PE  in 09:20:00 @650.65   out 15:25:00 @377.2    EXIT 15:25 net ₹5,439
+2026-12-07 Mon  net ₹    2,005  ATM 84100 (spot 84054), expiry 2026-12-10
+       84100CE  in 09:20:00 @631.25   out 15:25:00 @704.25   EXIT 15:25 net ₹-1,492
+       84100PE  in 09:20:00 @562.1    out 15:25:00 @385.85   EXIT 15:25 net ₹3,498
+2026-12-08 Tue  net ₹   -1,161  ATM 84500 (spot 84455), expiry 2026-12-10
+       84500CE  in 09:20:00 @474.85   out 10:15:00 @665.29   SL         net ₹-3,835
+       84500PE  in 09:20:00 @450.6    out 15:25:00 @315.8    EXIT 15:25 net ₹2,674
+2026-12-09 Wed  net ₹        0  not a trading weekday for this strategy
+2026-12-10 Thu  net ₹   -1,649  ATM 84500 (spot 84529), expiry 2026-12-10
+       84500CE  in 09:20:00 @243.65   out 09:27:00 @341.61   SL         net ₹-1,974
+       84500PE  in 09:20:00 @216.85   out 09:39:00 @200.0    TSL        net ₹325
+2026-12-11 Fri  net ₹    1,219  ATM 83600 (spot 83646), expiry 2026-12-17
+       83600CE  in 09:20:00 @786.75   out 12:37:00 @1101.95  SL         net ₹-6,346
+       83600PE  in 09:20:00 @637.9    out 15:25:00 @258.2    EXIT 15:25 net ₹7,565
+2026-12-14 Mon  net ₹     -829  ATM 84600 (spot 84607), expiry 2026-12-17
+       84600CE  in 09:20:00 @631.85   out 15:25:00 @459.0    EXIT 15:25 net ₹3,427
+       84600PE  in 09:20:00 @527.05   out 12:04:00 @738.37   SL         net ₹-4,255
+2026-12-15 Tue  net ₹      297  ATM 84900 (spot 84878), expiry 2026-12-17
+       84900CE  in 09:20:00 @497.5    out 15:25:00 @311.5    EXIT 15:25 net ₹3,696
+       84900PE  in 09:20:00 @420.7    out 09:30:00 @589.48   SL         net ₹-3,399
+2026-12-16 Wed  net ₹        0  not a trading weekday for this strategy
+2026-12-17 Thu  net ₹   -1,379  ATM 83100 (spot 83068), expiry 2026-12-17
+       83100CE  in 09:20:00 @182.0    out 09:22:00 @255.3    SL         net ₹-1,477
+       83100PE  in 09:20:00 @199.6    out 09:31:00 @194.11   TSL        net ₹98
+2026-12-18 Fri  net ₹    1,164  ATM 83300 (spot 83279), expiry 2026-12-24
+       83300CE  in 09:20:00 @667.8    out 10:52:00 @935.42   SL         net ₹-5,388
+       83300PE  in 09:20:00 @590.3    out 15:25:00 @261.35   EXIT 15:25 net ₹6,552
+
+# sensex_straddle_sl_cost — 1min data — IIFL charges
+
+Period: 2026-12-03 to 2026-12-18  |  trading days with a trade: 10
+
+| Metric | Value |
+|---|---|
+| Net P&L (after charges) | ₹1,075 |
+| Gross P&L | ₹1,574 |
+| Charges | ₹499 |
+| Return on ₹250,000 | 0.43% |
+| Winning days | 5 of 10 (50%) |
+| Average day | ₹108 |
+| Best day | ₹2,858 (2026-12-03) |
+| Worst day | ₹-1,649 (2026-12-10) |
+| Max drawdown | ₹-3,502 |
+
+**How legs exited**
+
+| Exit | Legs |
+|---|---|
+| EXIT 15:25 | 9 |
+| SL | 9 |
+| TSL | 2 |
+
+**Day by day**
+
+| Date | Net ₹ | Legs | Note |
+|---|---|---|---|
+| 2026-12-03 | 2,858 | 84100CE 235.0→0.85 EXIT 15:25 15:25:00 84100PE 223.75→313.75 SL 09:21:00 | ATM 84100 (spot 84067), expiry 2026-12-03 |
+| 2026-12-04 | -1,450 | 83300CE 854.15→1196.31 SL 10:39:00 83300PE 650.65→377.2 EXIT 15:25 15:25:00 | ATM 83300 (spot 83345), expiry 2026-12-10 |
+| 2026-12-07 | 2,005 | 84100CE 631.25→704.25 EXIT 15:25 15:25:00 84100PE 562.1→385.85 EXIT 15:25 15:25:00 | ATM 84100 (spot 84054), expiry 2026-12-10 |
+| 2026-12-08 | -1,161 | 84500CE 474.85→665.29 SL 10:15:00 84500PE 450.6→315.8 EXIT 15:25 15:25:00 | ATM 84500 (spot 84455), expiry 2026-12-10 |
+| 2026-12-09 | 0 |  | not a trading weekday for this strategy |
+| 2026-12-10 | -1,649 | 84500CE 243.65→341.61 SL 09:27:00 84500PE 216.85→200.0 TSL 09:39:00 | ATM 84500 (spot 84529), expiry 2026-12-10 |
+| 2026-12-11 | 1,219 | 83600CE 786.75→1101.95 SL 12:37:00 83600PE 637.9→258.2 EXIT 15:25 15:25:00 | ATM 83600 (spot 83646), expiry 2026-12-17 |
+| 2026-12-14 | -829 | 84600CE 631.85→459.0 EXIT 15:25 15:25:00 84600PE 527.05→738.37 SL 12:04:00 | ATM 84600 (spot 84607), expiry 2026-12-17 |
+| 2026-12-15 | 297 | 84900CE 497.5→311.5 EXIT 15:25 15:25:00 84900PE 420.7→589.48 SL 09:30:00 | ATM 84900 (spot 84878), expiry 2026-12-17 |
+| 2026-12-16 | 0 |  | not a trading weekday for this strategy |
+| 2026-12-17 | -1,379 | 83100CE 182.0→255.3 SL 09:22:00 83100PE 199.6→194.11 TSL 09:31:00 | ATM 83100 (spot 83068), expiry 2026-12-17 |
+| 2026-12-18 | 1,164 | 83300CE 667.8→935.42 SL 10:52:00 83300PE 590.3→261.35 EXIT 15:25 15:25:00 | ATM 83300 (spot 83279), expiry 2026-12-24 |
+
+Parameters: entry_time=09:20:00, exit_time=15:25:00, weekdays=[0, 1, 3, 4], lots=1, lot_size=20, sl_pct=0.4, tsl_pct=0.4, tsl_mode=tradetron, strike_step=100, slippage=0.5, sl_to_cost=True
+
+##[group]Run actions/upload-artifact@v4
+with:
+  name: backtest-results
+  path: results
+  if-no-files-found: warn
+  compression-level: 6
+  overwrite: false
+  include-hidden-files: false
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ***
+  pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+  PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+  Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+##[endgroup]
+(node:2416) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+With the provided path, there will be 6 files uploaded
+Artifact name is valid!
+Root directory input is valid!
+Beginning upload of artifact content to blob storage
+(node:2416) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+Uploaded bytes 5433
+Finished uploading artifact content to blob storage!
+SHA256 digest of uploaded artifact zip is e457997c132bfc18caa266d1e337eee87cee0e16b73b54d2bb05568fa87c02b6
+Finalizing artifact upload
+Artifact backtest-results.zip successfully finalized. Artifact ID 17663973341
+Artifact backtest-results has been successfully uploaded! Final size is 5433 bytes. Artifact ID is 17663973341
+Artifact download URL: https://github.com/tradingrc2026-del/breeze-mcx-data/actions/runs/51339033396/artifacts/17663973341
+##[group]Run DEST="gdrive:Backtests/$(date +%Y-%m-%d_%H%M)_sensex_straddle_sl_cost"
+[36;1mDEST="gdrive:Backtests/$(date +%Y-%m-%d_%H%M)_sensex_straddle_sl_cost"[0m
+[36;1mrclone copy results "$DEST" && echo "Saved to Drive: ${DEST#gdrive:}"[0m
+shell: /usr/bin/bash -e {0}
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ***
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ***
+  pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+  PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+  Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+  LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+##[endgroup]
+<5>NOTICE: Config file "/home/runner/.config/rclone/rclone.conf" not found - using defaults
+Saved to Drive: Backtests/2026-12-23_1304_sensex_straddle_sl_cost
+Post job cleanup.
+(node:2438) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/86d0bf20-1dd6-4a0f-b51d-944ba2d225cb' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/breeze-mcx-data/breeze-mcx-data
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

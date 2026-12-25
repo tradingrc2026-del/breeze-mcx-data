@@ -1,0 +1,40 @@
+name: Drive data inventory
+
+# Lists what is stored on Google Drive: file counts, date ranges and sizes per folder.
+on:
+  workflow_dispatch:
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    env:
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+      RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+    steps:
+      - name: Install rclone
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+      - name: Inventory
+        run: |
+          for d in Breeze_Index_1sec Breeze_SENSEX_OPT_1sec Breeze_MCX_1sec Backtests; do
+            echo "=== $d"
+            rclone size "gdrive:$d" 2>&1 | sed 's/^/  /' || true
+            rclone lsf -R --files-only "gdrive:$d" > "list_$d.txt" 2>/dev/null || true
+          done
+          python3 - <<'PY'
+          import re, glob, collections
+          for f in sorted(glob.glob("list_*.txt")):
+              name = f[5:-4]; rows = [l.strip() for l in open(f) if l.strip()]
+              groups = collections.defaultdict(list)
+              for r in rows:
+                  m = re.search(r'(\d{4}-\d{2}-\d{2})', r)
+                  top = r.split('/')[0] if '/' in r else '(root)'
+                  groups[top].append(m.group(1) if m else None)
+              print(f"\n##### {name}: {len(rows)} files")
+              for g, ds in sorted(groups.items()):
+                  dd = sorted(x for x in ds if x)
+                  rng = f"{dd[0]} -> {dd[-1]}" if dd else "-"
+                  print(f"  {g:<28} {len(ds):>5} files   {rng}")
+          PY
