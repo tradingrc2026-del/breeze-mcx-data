@@ -340,6 +340,16 @@ def week_before(d):
     return min(d, last)
 
 
+def probe_days(d, n=4):
+    """d and the n weekdays before it (so a holiday probe day is not fatal)."""
+    out = [d]
+    while len(out) <= n:
+        d -= timedelta(days=1)
+        if d.weekday() < 5:
+            out.append(d)
+    return out
+
+
 def probe(kind, expiry, right, strike, day):
     """1-minute whole-day probe. Returns a DataFrame (empty on no data or failure)."""
     try:
@@ -352,18 +362,25 @@ def resolve_month(key, cal):
     y, m = map(int, key.split("-"))
     if key not in cal["fut"]:
         nom = date(y, m, FUT_NOMINAL_DAY)
-        pday = week_before(nom)
-        for c in weekday_candidates(nom):
-            if len(probe("fut", c, "others", 0, pday)):
-                cal["fut"][key] = c.isoformat()
+        found = None
+        for pday in probe_days(week_before(nom)):          # skip holidays: try a few earlier days
+            for c in weekday_candidates(nom):
+                if len(probe("fut", c, "others", 0, pday)):
+                    found = c
+                    break
+            if found:
                 break
-        else:
+        if not found:
             raise ExpiryNotFound(f"no futures contract data for {key}")
+        cal["fut"][key] = found.isoformat()
         print("futures expiry", key, "->", cal["fut"][key])
     if INCLUDE_OPTIONS and key not in cal["opt"]:
         nom = date(y, m, OPT_NOMINAL_DAY)
-        pday = week_before(nom)
-        fdf = probe("fut", date.fromisoformat(cal["fut"][key]), "others", 0, pday)
+        fdf, pday = pd.DataFrame(), None
+        for pday in probe_days(week_before(nom)):          # first non-holiday day with futures data
+            fdf = probe("fut", date.fromisoformat(cal["fut"][key]), "others", 0, pday)
+            if not fdf.empty:
+                break
         if fdf.empty:
             raise ExpiryNotFound(f"no futures data on {pday} to derive a strike for {key} options")
         col = "close" if "close" in fdf else "open"
