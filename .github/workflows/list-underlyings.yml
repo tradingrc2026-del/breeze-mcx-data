@@ -1,8 +1,23 @@
 name: List Breeze underlyings
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      session_token: {description: "Breeze session token (optional, for the MCX check)", default: ""}
 jobs:
   list:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/list_underlyings.py
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q breeze-connect pandas
+      - name: Mask token
+        if: inputs.session_token != ''
+        env: {TOK: "${{ inputs.session_token }}"}
+        run: echo "::add-mask::$TOK"
+      - name: List
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token }}
+        run: python3 tools/list_underlyings.py
