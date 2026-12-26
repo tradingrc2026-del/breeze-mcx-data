@@ -1,5 +1,5 @@
 """
-MCX Crude Oil 1-SECOND history (futures + options ATM +/- N) from ICICI Direct Breeze API.
+MCX 1-SECOND history (Crude, Gold Mini, ...; set SYMBOL) (futures + options ATM +/- N) from ICICI Direct Breeze API.
 Resumable. Works in two modes:
 
   * GitHub Actions (unattended): reads BREEZE_API_KEY / BREEZE_API_SECRET / BREEZE_SESSION_TOKEN
@@ -58,6 +58,7 @@ class ExpiryNotFound(Exception):
 
 
 client = None
+CAL_PATH = None
 calls = 0
 _checked = False
 _enforce_checked = False
@@ -78,7 +79,22 @@ def resolve_end_date():
 def apply_env():
     """Let the GitHub workflow override settings without editing the file."""
     global OUT_DIR, TEST_DAYS, START_DATE, END_DATE, INCLUDE_OPTIONS, SLEEP_SEC, MAX_CALLS
+    global SYMBOL, STRIKE_STEP, N_STRIKES, FUT_NOMINAL_DAY, OPT_NOMINAL_DAY, ATM_TIME
     e = os.environ
+    # contract settings (so the same script serves CRUDE, GOLDM, ...)
+    if e.get("SYMBOL"):
+        SYMBOL = e["SYMBOL"].strip().upper()
+    if e.get("STRIKE_STEP"):
+        STRIKE_STEP = int(e["STRIKE_STEP"])
+    if e.get("N_STRIKES"):
+        N_STRIKES = int(e["N_STRIKES"])
+    if e.get("FUT_NOMINAL_DAY"):
+        FUT_NOMINAL_DAY = int(e["FUT_NOMINAL_DAY"])
+    if e.get("OPT_NOMINAL_DAY"):
+        OPT_NOMINAL_DAY = int(e["OPT_NOMINAL_DAY"])
+    if e.get("ATM_TIME"):
+        hh, mm = e["ATM_TIME"].split(":")[:2]
+        ATM_TIME = (int(hh), int(mm))
     if e.get("OUT_DIR"):
         OUT_DIR = e["OUT_DIR"]
     if "TEST_DAYS" in e:
@@ -353,6 +369,11 @@ def resolve_month(key, cal):
             if len(probe("opt", c, "call", strike, pday)):
                 cal["opt"][key] = c.isoformat()
                 break
+            # the expiry may be right but this strike not listed: try a round strike 2 steps away
+            alt = int(round(float(fdf.iloc[0][col]) / (STRIKE_STEP * 2)) * STRIKE_STEP * 2)
+            if alt != strike and len(probe("opt", c, "call", alt, pday)):
+                cal["opt"][key] = c.isoformat()
+                break
         else:
             raise ExpiryNotFound(f"no options contract data for {key}")
         print("options expiry", key, "->", cal["opt"][key])
@@ -433,7 +454,18 @@ def trading_days():
 def process_day(day, cal):
     f_exp = front_for(cal, "fut", day)
     o_exp = front_for(cal, "opt", day) if INCLUDE_OPTIONS else None
-    u_exp = date.fromisoformat(cal["fut"][mkey(o_exp)]) if o_exp else None
+    u_exp = None
+    if o_exp:
+        u_exp = front_for(cal, "fut", o_exp)
+        if u_exp is None:                       # e.g. Gold Mini: options expire before the next month's future
+            try:
+                ensure_expiries(o_exp, cal, CAL_PATH)
+            except ExpiryNotFound:
+                pass
+            u_exp = front_for(cal, "fut", o_exp)
+        if u_exp is None:
+            print(day, "no underlying future found for options expiring", o_exp)
+            o_exp = None
     futs = []
     if INCLUDE_FUTURES and f_exp:
         futs.append(f_exp)
@@ -469,7 +501,9 @@ def run():
     days = trading_days()
     if NEWEST_FIRST:
         days = days[::-1]
+    global CAL_PATH
     cal, cal_path = load_cal()
+    CAL_PATH = cal_path
     stats = Counter()
     status = "done"
     fails = 0

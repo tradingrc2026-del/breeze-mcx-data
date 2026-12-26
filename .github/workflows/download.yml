@@ -8,8 +8,17 @@ on:
         type: choice
         options: [drive-check, test, full]
         default: test
+      symbol:
+        description: "MCX contract: CRUDE (Crude Oil) or GOLDM (Gold Mini)"
+        type: choice
+        options: [GOLDM, CRUDE]
+        default: GOLDM
+      start_date:
+        description: "Oldest day to download YYYY-MM-DD (blank = preset: GOLDM 3 years, CRUDE from 2024-11-14)"
+        type: string
+        default: ""
       include_options:
-        description: "Also download options (ATM +/- 2 strikes). Untick for futures only."
+        description: "Also download options (ATM +/- 2 strikes, CE+PE). Untick for futures only."
         type: boolean
         default: true
       session_token:
@@ -32,6 +41,15 @@ jobs:
     timeout-minutes: 240
     env:
       DEST: ${{ inputs.mode == 'full' && 'Breeze_MCX_1sec' || 'Breeze_MCX_1sec_test' }}
+      SYMBOL: ${{ inputs.symbol }}
+      # per-contract presets (Gold Mini: futures expire ~5th, options ~26th of the month before,
+      # strikes every 500, ATM taken at 15:35 to match the Gold Mini straddle)
+      STRIKE_STEP: ${{ inputs.symbol == 'GOLDM' && '500' || '50' }}
+      N_STRIKES: "2"
+      FUT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDM' && '5' || '19' }}
+      OPT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDM' && '26' || '16' }}
+      ATM_TIME: ${{ inputs.symbol == 'GOLDM' && '15:35' || '09:20' }}
+      START_DATE: ${{ inputs.start_date || (inputs.symbol == 'GOLDM' && '2023-12-26' || '2024-11-14') }}
       RCLONE_CONFIG_GDRIVE_TYPE: drive
       RCLONE_CONFIG_GDRIVE_SCOPE: drive
       RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
@@ -56,11 +74,11 @@ jobs:
       - name: Drive check only
         if: inputs.mode == 'drive-check'
         run: |
-          mkdir -p out/CRUDE
-          echo "Drive link test $(date -u)" > out/CRUDE/_drive_check.txt
+          mkdir -p out/$SYMBOL
+          echo "Drive link test $(date -u)" > out/$SYMBOL/_drive_check.txt
           rclone copy out "gdrive:$DEST"
-          echo "Files now in Drive folder $DEST/CRUDE:"
-          rclone lsf "gdrive:$DEST/CRUDE"
+          echo "Files now in Drive folder $DEST/$SYMBOL:"
+          rclone lsf "gdrive:$DEST/$SYMBOL"
 
       - uses: actions/setup-python@v5
         if: inputs.mode != 'drive-check'
@@ -81,9 +99,9 @@ jobs:
         id: restore
         if: inputs.mode != 'drive-check'
         run: |
-          mkdir -p out/CRUDE
+          mkdir -p out/$SYMBOL
           set +e
-          rclone copy "gdrive:$DEST/CRUDE" out/CRUDE --max-depth 1 --include "manifest.txt" --include "expiries.json"
+          rclone copy "gdrive:$DEST/$SYMBOL" out/$SYMBOL --max-depth 1 --include "manifest.txt" --include "expiries.json"
           rc=$?
           set -e
           if [ $rc -eq 3 ]; then
@@ -92,7 +110,7 @@ jobs:
             echo "Could not read earlier progress from Drive (rclone exit code $rc). Stopping so progress is not overwritten."
             exit $rc
           fi
-          ls -la out/CRUDE
+          ls -la out/$SYMBOL
 
       - name: Download from Breeze
         if: inputs.mode != 'drive-check'
