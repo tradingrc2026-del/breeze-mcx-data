@@ -438,7 +438,7 @@ def ensure_expiries(day, cal, cal_path):
         if key in cal["fut"] and (not INCLUDE_OPTIONS or key in cal["opt"]):
             return
         un = cal["unavailable"].get(key)
-        if un and (date.today() - date.fromisoformat(un)).days < UNAVAILABLE_RETRY_DAYS:
+        if un and not os.environ.get("RECHECK_UNAVAILABLE") and (date.today() - date.fromisoformat(un)).days < UNAVAILABLE_RETRY_DAYS:
             raise ExpiryNotFound(f"{key} has no contract data (checked {un})")
         if not _enforce_checked and not (EXPIRY_OVERRIDES["fut"] or EXPIRY_OVERRIDES["opt"]):
             if expiry_not_enforced():
