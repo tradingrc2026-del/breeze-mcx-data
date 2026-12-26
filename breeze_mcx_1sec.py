@@ -79,8 +79,11 @@ def resolve_end_date():
 def apply_env():
     """Let the GitHub workflow override settings without editing the file."""
     global OUT_DIR, TEST_DAYS, START_DATE, END_DATE, INCLUDE_OPTIONS, SLEEP_SEC, MAX_CALLS
-    global SYMBOL, STRIKE_STEP, N_STRIKES, FUT_NOMINAL_DAY, OPT_NOMINAL_DAY, ATM_TIME
+    global SYMBOL, STRIKE_STEP, N_STRIKES, FUT_NOMINAL_DAY, OPT_NOMINAL_DAY, ATM_TIME, SESSION_START
     e = os.environ
+    if e.get("SESSION_START"):                  # download only from this time of day (e.g. 15:30)
+        hh, mm = e["SESSION_START"].split(":")[:2]
+        SESSION_START = (int(hh), int(mm))
     # contract settings (so the same script serves CRUDE, GOLDM, ...)
     if e.get("SYMBOL"):
         SYMBOL = e["SYMBOL"].strip().upper()

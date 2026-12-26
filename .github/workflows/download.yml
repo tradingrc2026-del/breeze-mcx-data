@@ -11,12 +11,16 @@ on:
       symbol:
         description: "MCX contract: CRUDE (Crude Oil) or GOLDM (Gold Mini)"
         type: choice
-        options: [GOLDM, CRUDE]
-        default: GOLDM
+        options: [CRUDE, GOLDM]
+        default: CRUDE
       start_date:
-        description: "Oldest day to download YYYY-MM-DD (blank = preset: GOLDM 3 years, CRUDE from 2024-11-14)"
+        description: "Oldest day to download YYYY-MM-DD (blank = 3 years back, 2023-12-26)"
         type: string
         default: ""
+      from_time:
+        description: "Download only from this time of day until the close (HH:MM, e.g. 15:30; 09:00 = whole session)"
+        type: string
+        default: "15:30"
       include_options:
         description: "Also download options (ATM +/- 2 strikes, CE+PE). Untick for futures only."
         type: boolean
@@ -48,8 +52,9 @@ jobs:
       N_STRIKES: "2"
       FUT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDM' && '5' || '19' }}
       OPT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDM' && '26' || '16' }}
-      ATM_TIME: ${{ inputs.symbol == 'GOLDM' && '15:35' || '09:20' }}
-      START_DATE: ${{ inputs.start_date || (inputs.symbol == 'GOLDM' && '2023-12-26' || '2024-11-14') }}
+      ATM_TIME: "15:35"
+      SESSION_START: ${{ inputs.from_time || '09:00' }}
+      START_DATE: ${{ inputs.start_date || '2023-12-26' }}
       RCLONE_CONFIG_GDRIVE_TYPE: drive
       RCLONE_CONFIG_GDRIVE_SCOPE: drive
       RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
