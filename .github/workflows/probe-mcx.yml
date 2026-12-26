@@ -1,0 +1,25 @@
+name: Probe MCX contract codes
+on:
+  workflow_dispatch:
+    inputs:
+      session_token: {description: "Today's Breeze session token", required: true}
+      probe: {description: "Text to look for", default: "GOLD"}
+concurrency: {group: breeze-download, cancel-in-progress: false}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q breeze-connect pandas
+      - name: Mask token
+        env: {TOK: "${{ inputs.session_token }}"}
+        run: echo "::add-mask::$TOK"
+      - name: Probe
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token }}
+          PROBE: ${{ inputs.probe }}
+        run: python tools/probe_mcx.py
