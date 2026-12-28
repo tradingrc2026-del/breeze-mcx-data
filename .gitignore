@@ -6,3 +6,6 @@ out_index/
 already_on_drive.txt
 breeze.env
 *.parquet
+slippage/config.ini
+slippage/token.json
+slippage/data/
