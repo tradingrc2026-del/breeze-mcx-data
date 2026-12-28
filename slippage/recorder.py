@@ -1,4 +1,4 @@
-"""Records live Nifty / Sensex straddle strikes from Zerodha Kite Connect. READ-ONLY: contains no order code."""
+"""Records live Nifty / Sensex / Crude Oil / Gold Mini straddle strikes from Zerodha Kite Connect. READ-ONLY: contains no order code."""
 import configparser, csv, ctypes, datetime as D, gzip, http.server, json, os, shutil, sys, threading, time
 import urllib.parse, webbrowser
 
@@ -6,7 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 IST = D.timezone(D.timedelta(hours=5, minutes=30))
 SPOT = {"NIFTY": 256265, "SENSEX": 265}
 VIX = 264969
-STEP = {"NIFTY": 50, "SENSEX": 100}
+STEP = {"NIFTY": 50, "SENSEX": 100, "CRUDEOIL": 50, "GOLDM": 500}
+MCX = ("CRUDEOIL", "GOLDM")
 HEAD = (["recv_ist", "symbol", "index", "kind", "strike", "expiry", "exch_time", "last_trade_time", "ltp", "last_qty",
          "volume", "oi", "total_buy_qty", "total_sell_qty"] +
         [f"{s}{i}_{f}" for s in ("bid", "ask") for i in range(1, 6) for f in ("price", "qty", "orders")])
@@ -22,7 +23,7 @@ def say(m):
 
 def windows(text, day):
     out = []
-    for w in text.split(","):
+    for w in filter(str.strip, text.split(",")):
         a, b = [D.time.fromisoformat(x.strip()) for x in w.split("-")]
         out.append((D.datetime.combine(day, a, IST), D.datetime.combine(day, b, IST)))
     return sorted(out)
@@ -31,14 +32,18 @@ def windows(text, day):
 class Recorder:
     def __init__(self, instruments, cfg, path, day):
         self.cfg, self.day, self.lock = cfg, day, threading.Lock()
-        self.wins = windows(cfg["windows"], day)
-        self.meta = {SPOT["NIFTY"]: ("NIFTY 50", "NIFTY", "SPOT", "", ""), SPOT["SENSEX"]: ("SENSEX", "SENSEX", "SPOT", "", ""),
+        self.wins = {"NSE": windows(cfg["windows"], day), "MCX": windows(cfg["mcx_windows"], day)}
+        self.meta = {} if not self.wins["NSE"] else {SPOT["NIFTY"]: ("NIFTY 50", "NIFTY", "SPOT", "", ""), SPOT["SENSEX"]: ("SENSEX", "SENSEX", "SPOT", "", ""),
                      VIX: ("INDIA VIX", "VIX", "SPOT", "", "")}
-        self.chain, self.have, self.ws = {}, {"NIFTY": set(), "SENSEX": set()}, None
-        for ix, n in (("NIFTY", cfg.getint("nifty_expiries")), ("SENSEX", cfg.getint("sensex_expiries"))):
+        self.chain, self.have, self.ws = {}, {k: set() for k in STEP}, None
+        self.driver = {v: k for k, v in SPOT.items()} if self.wins["NSE"] else {}  # token whose price sets the ATM strike
+        want = [("NIFTY", cfg.getint("nifty_expiries")), ("SENSEX", cfg.getint("sensex_expiries"))] if self.wins["NSE"] else []
+        want += [(k, 1) for k in MCX] if self.wins["MCX"] else []
+        for ix, n in want:
             mine = [i for i in instruments if i["name"] == ix and i["expiry"] and i["expiry"] >= day]
             opts = [i for i in mine if i["instrument_type"] in ("CE", "PE")]
-            exps = sorted({i["expiry"] for i in opts})[:n]
+            # the live MCX strategies skip option expiry day, so there the expiry must be after today
+            exps = sorted({i["expiry"] for i in opts if ix not in MCX or i["expiry"] > day})[:n]
             if not exps:
                 raise SystemExit(f"No live {ix} option contracts found in Zerodha's instrument list")
             self.chain[ix] = {}
@@ -46,6 +51,9 @@ class Recorder:
                 if i["expiry"] in exps:
                     self.chain[ix].setdefault(int(i["strike"]), []).append(i)
             futs = sorted((i for i in mine if i["instrument_type"] == "FUT"), key=lambda i: i["expiry"])
+            if ix in MCX:  # an MCX option settles into the first future expiring on or after it
+                futs = [i for i in futs if i["expiry"] >= exps[0]]
+                self.driver[futs[0]["instrument_token"]] = ix
             if futs:
                 self._meta(futs[0], ix)
             say(f"{ix}: expiries {', '.join(map(str, exps))}")
@@ -57,7 +65,7 @@ class Recorder:
                 old = {(r["index"], int(r["strike"])) for r in csv.DictReader(f) if r["kind"] in ("CE", "PE")}
             for ix, k in old:
                 self.have[ix].add(k)
-                for i in self.chain[ix].get(k, []):
+                for i in self.chain.get(ix, {}).get(k, []):
                     self._meta(i, ix)
             say(f"Continuing today's file, following {len(old)} earlier strikes")
         self.f = open(path, "a", newline="", buffering=1 << 16)
@@ -69,8 +77,9 @@ class Recorder:
     def _meta(self, i, ix):
         self.meta[i["instrument_token"]] = (i["tradingsymbol"], ix, i["instrument_type"], int(i["strike"]) or "", i["expiry"])
 
-    def active(self, t):
-        return any(a <= t <= b for a, b in self.wins)
+    def active(self, t, ix=None):
+        w = self.wins["NSE"] + self.wins["MCX"] if ix is None else self.wins["MCX" if ix in MCX else "NSE"]
+        return any(a <= t <= b for a, b in w)
 
     def on_connect(self, ws, _r=None):
         self.ws = ws
@@ -107,9 +116,9 @@ class Recorder:
                 m = self.meta.get(tok)
                 if not m:
                     continue
-                if m[2] == "SPOT" and m[1] in SPOT and t >= self.wins[0][0]:
+                if tok in self.driver and t >= self.wins["MCX" if m[1] in MCX else "NSE"][0][0] - D.timedelta(minutes=5 if m[1] in MCX else 0):
                     self.widen(m[1], k["last_price"])
-                if not self.active(t) or self.f.closed:
+                if not self.active(t, m[1]) or self.f.closed:
                     continue
                 d = k.get("depth") or {}
                 lv = []
@@ -183,7 +192,7 @@ def main():
     if not key or not secret:
         raise SystemExit("Fill in api_key and api_secret in config.ini first.")
     day = now().date()
-    wins = windows(cfg["record"]["windows"], day)
+    wins = sorted(windows(cfg["record"]["windows"], day) + windows(cfg["record"]["mcx_windows"], day), key=lambda w: w[1])
     if day.weekday() > 4 and "--force" not in sys.argv:
         raise SystemExit("Weekend: nothing to record. (Use --force on a special session.)")
     if now() > wins[-1][1]:
@@ -192,12 +201,17 @@ def main():
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # stop Windows sleeping while this runs
     kc = KiteConnect(api_key=key)
     tok = login(kc, secret)
-    wait = (wins[0][0] - now()).total_seconds() - 600
+    first = min(w[0] for w in wins)
+    wait = (first - now()).total_seconds() - 600
     if wait > 0:
-        say(f"Logged in. Waiting until 10 minutes before {wins[0][0]:%H:%M}")
+        say(f"Logged in. Waiting until 10 minutes before {first:%H:%M}")
         time.sleep(wait)
     say("Reading contract list...")
-    ins = kc.instruments("NFO") + kc.instruments("BFO")
+    ins = []
+    if cfg["record"]["windows"].strip():
+        ins += kc.instruments("NFO") + kc.instruments("BFO")
+    if cfg["record"]["mcx_windows"].strip():
+        ins += kc.instruments("MCX")
     ddir = os.path.join(HERE, cfg["record"]["data_dir"])
     os.makedirs(ddir, exist_ok=True)
     path = os.path.join(ddir, f"ticks_{day}.csv")
@@ -207,7 +221,7 @@ def main():
     kws.on_close = lambda ws, c, r: say(f"Connection closed: {c} {r}")
     kws.on_error = lambda ws, c, r: say(f"Connection error: {c} {r}")
     kws.connect(threaded=True)
-    say(f"Recording windows: {cfg['record']['windows']}. Leave this window open.")
+    say(f"Recording index: {cfg['record']['windows'] or '-'} | MCX: {cfg['record']['mcx_windows'] or '-'}. Leave this window open.")
     beat = 0
     try:
         while now() <= wins[-1][1]:

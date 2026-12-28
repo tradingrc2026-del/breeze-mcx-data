@@ -35,7 +35,7 @@ with open(os.path.join(R.HERE, "token.json"), "w") as f:
 c = configparser.ConfigParser()
 c.read(os.path.join(R.HERE, "config.template.ini"))
 c["kite"]["api_key"], c["kite"]["api_secret"] = key, secret
-c["record"]["windows"] = os.environ["WINDOW"]
+c["record"]["windows"], c["record"]["mcx_windows"] = os.environ["INDEX_WINDOW"], os.environ["MCX_WINDOW"]
 with open(os.path.join(R.HERE, "config.ini"), "w") as f:
     c.write(f)
 if "resume" not in sys.argv:
