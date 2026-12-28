@@ -45,40 +45,15 @@ jobs:
           pip install -q pandas pyarrow
           sudo apt-get update -qq && sudo apt-get install -y -qq rclone
 
-      - name: Get data from Google Drive
+      - name: Get option data from Google Drive
         run: |
           mkdir -p data
-          rclone copy gdrive:Breeze_SENSEX_OPT_1sec data/Breeze_SENSEX_OPT_1sec --transfers 8
-          # index files only for the days that have option data
-          find data/Breeze_SENSEX_OPT_1sec -name 'SENSEX_OPT_*.parquet' \
-            | sed -E 's#.*SENSEX_OPT_(([0-9]{4})-[0-9]{2}-[0-9]{2}).parquet#SENSEX/\2/SENSEX_\1.parquet#' > index_files.txt
-          rclone copy gdrive:Breeze_Index_1sec data/Breeze_Index_1sec --files-from index_files.txt --transfers 8 || true
-          echo "Option days: $(wc -l < index_files.txt)"; du -sh data
-
-      - name: Run backtest (1-second and 1-minute)
-        env:
-          STRATEGY: ${{ inputs.strategy }}
-          START: ${{ inputs.start }}
-          END: ${{ inputs.end }}
-          BROKER: ${{ inputs.broker }}
-          PARAMS: ${{ inputs.params }}
+          rclone copy gdrive:Breeze_IDX_OPT_1sec data/Breeze_IDX_OPT_1sec --include "*.parquet" --transfers 8
+          rclone copy gdrive:Breeze_SENSEX_OPT_1sec data/Breeze_SENSEX_OPT_1sec --include "*.parquet" --transfers 8
+          du -sh data; find data -name '*.parquet' | wc -l
+      - name: Run study
         run: |
-          ARGS="--strategy $STRATEGY --data data --out results --broker $BROKER"
-          [ -n "$START" ] && ARGS="$ARGS --start $START"
-          [ -n "$END" ] && ARGS="$ARGS --end $END"
-          for kv in $PARAMS; do ARGS="$ARGS --set $kv"; done
-          python run_backtest.py $ARGS --resolution 1s
-          python run_backtest.py $ARGS --resolution 1min
-          cat results/summary_*_1s.md >> "$GITHUB_STEP_SUMMARY"
-          echo -e "\n---\n" >> "$GITHUB_STEP_SUMMARY"
-          cat results/summary_*_1min.md >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backtest-results
-          path: results
-
+          python slip_validate.py data results
+          for f in entries stops; do echo "BEGIN $f"; base64 -w 4000 results/$f.csv.gz; echo "END $f"; done
       - name: Save results to Google Drive
-        run: |
-          DEST="gdrive:Backtests/$(date +%Y-%m-%d_%H%M)_${{ inputs.strategy }}"
-          rclone copy results "$DEST" && echo "Saved to Drive: ${DEST#gdrive:}"
+        run: rclone copy results "gdrive:Backtests/2026-12-28_slippage_validation"
