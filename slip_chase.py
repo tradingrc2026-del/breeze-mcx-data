@@ -32,12 +32,19 @@ def leg(g, t, j, sell):
                 any_ = ok.any(1)
                 f = int(np.argmax(any_)) if any_.any() else 99
                 ft = f * W + int(np.argmax(ok[f])) + 1 if f < 99 else 0
+                # already marketable when it arrives (whole first second trades beyond our limit): filled at the market, not at L
+                px = L.copy()
+                first = lo[np.arange(nw) * W]
+                mk = first > L
+                px[mk] = first[mk]
+                if mk.any() and int(np.argmax(mk)) <= f:
+                    f = int(np.argmax(mk)); ft = f * W + 1
                 r = []
                 for N in NS:
                     if N >= nw:
                         r.append((np.nan,) * 3)
                     elif f <= N:
-                        r.append((s * L[f], ft, 1.))
+                        r.append((s * px[f], ft, 1.))
                     else:
                         q = (N + 1) * W
                         r.append((s * lo[q], q + 1, 0.))
