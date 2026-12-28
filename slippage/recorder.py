@@ -49,6 +49,17 @@ class Recorder:
             if futs:
                 self._meta(futs[0], ix)
             say(f"{ix}: expiries {', '.join(map(str, exps))}")
+        if os.path.exists(path + ".gz"):  # an earlier session today: continue the same file and keep its strikes
+            with gzip.open(path + ".gz", "rb") as a, open(path, "wb") as b:
+                shutil.copyfileobj(a, b)
+        if os.path.exists(path):
+            with open(path, newline="") as f:
+                old = {(r["index"], int(r["strike"])) for r in csv.DictReader(f) if r["kind"] in ("CE", "PE")}
+            for ix, k in old:
+                self.have[ix].add(k)
+                for i in self.chain[ix].get(k, []):
+                    self._meta(i, ix)
+            say(f"Continuing today's file, following {len(old)} earlier strikes")
         self.f = open(path, "a", newline="", buffering=1 << 16)
         self.w = csv.writer(self.f)
         if self.f.tell() == 0:
@@ -73,7 +84,7 @@ class Recorder:
         """Subscribe ATM +/- N. When the index moves, strikes are added and never dropped."""
         n, step = self.cfg.getint("strikes_each_side"), STEP[ix]
         atm = round(spot / step) * step
-        if self.have[ix] and {atm - (n - 2) * step, atm + (n - 2) * step} <= self.have[ix]:
+        if set(range(atm - (n - 2) * step, atm + (n - 2) * step + 1, step)) <= self.have[ix]:
             return
         new = []
         for k in range(atm - n * step, atm + n * step + 1, step):
@@ -134,6 +145,8 @@ def login(kc, secret):
                 return s["access_token"]
             except Exception:
                 pass
+    if os.environ.get("CI"):
+        raise SystemExit("The Zerodha login is no longer valid. Sign in again and start a new run.")
     got = {}
 
     class H(http.server.BaseHTTPRequestHandler):
@@ -179,7 +192,11 @@ def main():
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # stop Windows sleeping while this runs
     kc = KiteConnect(api_key=key)
     tok = login(kc, secret)
-    say("Logged in. Reading contract list...")
+    wait = (wins[0][0] - now()).total_seconds() - 600
+    if wait > 0:
+        say(f"Logged in. Waiting until 10 minutes before {wins[0][0]:%H:%M}")
+        time.sleep(wait)
+    say("Reading contract list...")
     ins = kc.instruments("NFO") + kc.instruments("BFO")
     ddir = os.path.join(HERE, cfg["record"]["data_dir"])
     os.makedirs(ddir, exist_ok=True)
@@ -212,6 +229,9 @@ def main():
     with open(path, "rb") as a, gzip.open(path + ".gz", "wb") as b:
         shutil.copyfileobj(a, b)
     os.remove(path)
+    done = os.path.join(ddir, f"seconds_{day}.csv.gz")
+    if os.path.exists(done):
+        os.remove(done)  # rebuild today with the new session
     say(f"Saved {rec.rows:,} rows to {path}.gz")
     import report
     report.main()

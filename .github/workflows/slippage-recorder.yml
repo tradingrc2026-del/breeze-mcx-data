@@ -1,7 +1,8 @@
 name: Slippage recorder
 
-# Records Nifty/Sensex straddle strikes from Zerodha, 09:15-10:00 IST, and saves them to Google Drive
-# (folder Zerodha_Slippage_1sec). Read-only: no order code. Start it between 08:50 and 09:12 IST.
+# Records Nifty/Sensex straddle strikes from Zerodha, 09:15-10:00 and 15:00-15:30 IST, into Google Drive
+# (folder Zerodha_Slippage_1sec). Read-only: no order code. Start it once, between 08:50 and 09:12 IST.
+# Two jobs because GitHub stops any single job after 6 hours; the second waits for 15:00.
 on:
   workflow_dispatch:
     inputs:
@@ -15,17 +16,20 @@ permissions:
 concurrency:
   group: slippage-recorder
 
+env:
+  RCLONE_CONFIG_GDRIVE_TYPE: drive
+  RCLONE_CONFIG_GDRIVE_SCOPE: drive
+  RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+  RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+  RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+  DEST: gdrive:Zerodha_Slippage_1sec
+
 jobs:
-  record:
+  morning:
+    outputs:
+      locked: ${{ steps.login.outputs.locked }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      RCLONE_CONFIG_GDRIVE_TYPE: drive
-      RCLONE_CONFIG_GDRIVE_SCOPE: drive
-      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
-      RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
-      RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
-      DEST: gdrive:Zerodha_Slippage_1sec
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,22 +37,59 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # The login address expires in minutes, so it is used before anything slow.
-      # The script reads it from the event file: putting it in env would print it in this public log.
       - name: Log in to Zerodha
+        id: login
         env:
           KITE_API_KEY: ${{ secrets.KITE_API_KEY }}
           KITE_API_SECRET: ${{ secrets.KITE_API_SECRET }}
+          WINDOW: "09:15-10:00"
         run: |
           pip install -q kiteconnect==5.2.2
           python slippage/cloud_login.py
-      - name: Check Google Drive before the market opens
+      - name: Check Google Drive
         run: |
           pip install -q pandas numpy
           sudo apt-get update -qq && sudo apt-get install -y -qq rclone
           rclone mkdir "$DEST" || { echo "::error::Google Drive link has expired. Run Renew-Drive-Link.bat, then start again."; exit 1; }
-          rclone copy "$DEST" slippage/data --include "seconds_*.csv.gz"
-      - name: Record
+          rclone copy "$DEST" slippage/data --include "seconds_*.csv.gz" --include "ticks_$(TZ=Asia/Kolkata date +%F).csv.gz"
+      - name: Record 09:15-10:00
+        run: python slippage/recorder.py
+      - name: Save to Google Drive
+        if: always()
+        run: |
+          [ -d slippage/data ] || exit 0
+          rclone copy slippage/data "$DEST" --retries 10 --retries-sleep 20s
+          rclone lsf "$DEST" | tail -5
+
+  afternoon:
+    needs: morning
+    if: always() && needs.morning.outputs.locked != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Log in to Zerodha
+        id: login
+        env:
+          KITE_API_KEY: ${{ secrets.KITE_API_KEY }}
+          KITE_API_SECRET: ${{ secrets.KITE_API_SECRET }}
+          WINDOW: "15:00-15:30"
+          LOCKED_TOKEN: ${{ needs.morning.outputs.locked }}
+        run: |
+          pip install -q kiteconnect==5.2.2
+          python slippage/cloud_login.py resume
+      - name: Check Google Drive
+        run: |
+          pip install -q pandas numpy
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+          rclone mkdir "$DEST" || { echo "::error::Google Drive link has expired. Run Renew-Drive-Link.bat, then start again."; exit 1; }
+          rclone copy "$DEST" slippage/data --include "seconds_*.csv.gz" --include "ticks_$(TZ=Asia/Kolkata date +%F).csv.gz"
+      - name: Record 15:00-15:30
         run: python slippage/recorder.py
       - name: Save to Google Drive
         if: always()
