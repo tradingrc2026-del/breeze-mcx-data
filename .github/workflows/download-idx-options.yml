@@ -1,0 +1,101 @@
+name: Download NIFTY + SENSEX options 1-second data (09:20 ATM +/- 6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = 1 index-day to a _test folder | full = as many as the call budget allows"
+        type: choice
+        options: [full, test]
+        default: full
+      end_date:
+        description: "Newest day; downloads go backwards from here (YYYY-MM-DD)"
+        type: string
+        default: "2026-12-01"
+      start_date:
+        description: "Oldest day to go back to (YYYY-MM-DD)"
+        type: string
+        default: "2023-12-01"
+      symbols:
+        description: "Indices"
+        type: string
+        default: "NIFTY,SENSEX"
+      otm:
+        description: "Strikes each side of the 09:20 ATM"
+        type: string
+        default: "6"
+      session_token:
+        description: "Today's Breeze session token"
+        type: string
+        required: false
+        default: ""
+
+# One Breeze API key for all downloads: run one at a time.
+concurrency:
+  group: breeze-download
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      DEST: ${{ inputs.mode == 'full' && 'Breeze_IDX_OPT_1sec' || 'Breeze_IDX_OPT_1sec_test' }}
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+      RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hide the session token from logs
+        if: inputs.session_token != ''
+        env:
+          TOK: ${{ inputs.session_token }}
+        run: echo "::add-mask::$TOK"
+
+      - name: Install rclone
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: pip install breeze-connect pandas pyarrow
+
+      - name: Restore progress from Drive
+        id: restore
+        run: |
+          if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then echo "RCLONE_DRIVE_TOKEN secret missing"; exit 1; fi
+          mkdir -p out_idxopt
+          set +e
+          rclone lsf -R --files-only "gdrive:$DEST" > already_on_drive.txt
+          rc=$?
+          set -e
+          if [ $rc -eq 3 ]; then echo "Nothing on Drive yet."; : > already_on_drive.txt
+          elif [ $rc -ne 0 ]; then echo "Could not read Drive (rclone exit $rc)"; exit $rc; fi
+          rclone copy "gdrive:$DEST/expiries.json" out_idxopt/ 2>/dev/null || true
+          echo "Files already on Drive: $(wc -l < already_on_drive.txt)"
+
+      - name: Download from Breeze
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token || secrets.BREEZE_SESSION_TOKEN }}
+          MAXD: ${{ inputs.mode == 'test' && '1' || '0' }}
+        run: >
+          python breeze_idx_opt_1sec.py --out out_idxopt --skip-list already_on_drive.txt
+          --start "${{ inputs.start_date }}" --end "${{ inputs.end_date }}"
+          --symbols "${{ inputs.symbols }}" --otm "${{ inputs.otm }}" --max-days "$MAXD"
+
+      # Runs even if the download stopped early, so finished days are never lost.
+      - name: Upload new data to Drive
+        if: always() && steps.restore.outcome == 'success'
+        run: |
+          rclone copy out_idxopt "gdrive:$DEST" --transfers 8 --exclude "*.tmp" --stats-one-line --stats 60s
+          echo "Uploaded to Google Drive folder: $DEST"
