@@ -53,7 +53,7 @@ jobs:
           du -sh data; find data -name '*.parquet' | wc -l
       - name: Run study
         run: |
-          python slip_validate.py data results
-          for f in entries stops; do echo "BEGIN $f"; base64 -w 4000 results/$f.csv.gz; echo "END $f"; done
+          python slip_profile.py data results
+          for f in profile; do echo "BEGIN $f"; base64 -w 4000 results/$f.csv.gz; echo "END $f"; done
       - name: Save results to Google Drive
         run: rclone copy results "gdrive:Backtests/2026-12-28_slippage_validation"
