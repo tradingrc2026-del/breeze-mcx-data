@@ -24,6 +24,11 @@ on:
         description: "Strikes each side of the 09:20 ATM"
         type: string
         default: "6"
+      redo:
+        description: "Files to delete on Drive and download again (comma-separated, e.g. NIFTY_OPT/2026/NIFTY_OPT_2026-11-17.parquet)"
+        type: string
+        required: false
+        default: ""
       session_token:
         description: "Today's Breeze session token"
         type: string
@@ -73,6 +78,10 @@ jobs:
         run: |
           if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then echo "RCLONE_DRIVE_TOKEN secret missing"; exit 1; fi
           mkdir -p out_idxopt
+          REDO="${{ inputs.redo }}"
+          for f in ${REDO//,/ }; do
+            case "$f" in *.parquet) echo "Re-downloading $f"; rclone deletefile "gdrive:$DEST/$f" || true;; esac
+          done
           set +e
           rclone lsf -R --files-only "gdrive:$DEST" > already_on_drive.txt
           rc=$?

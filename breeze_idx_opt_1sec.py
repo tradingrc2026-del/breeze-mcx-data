@@ -114,12 +114,23 @@ def spot_at(api, sym, day):
 
 def find_expiry(api, sym, day, strike, cache):
     stock, _, oex, _ = INDICES[sym]
-    for e in sorted(cache.get(sym, [])):
-        ed = dt.date.fromisoformat(e)
-        if day <= ed <= day + dt.timedelta(days=6):
-            return ed
+    # A cached expiry within 6 days is reused only after checking that no earlier expiry
+    # (e.g. today itself, or one moved earlier by a holiday) sits between `day` and it.
+    known = sorted(dt.date.fromisoformat(e) for e in cache.get(sym, []))
+    nxt = next((ed for ed in known if day <= ed <= day + dt.timedelta(days=6)), None)
     t0, t1 = dt.datetime.combine(day, ATM_TIME), dt.datetime.combine(day, dt.time(9, 30))
-    for k in range(0, 10):
+    horizon = (nxt - day).days if nxt else 10
+    for k in range(0, horizon):
+        cand = day + dt.timedelta(days=k)
+        if cand.weekday() >= 5:
+            continue
+        df = api.call("1minute", t0, t1, stock, oex, "options", cand, "call", strike)
+        if len(df):
+            cache.setdefault(sym, []).append(cand.isoformat())
+            return cand
+    if nxt:
+        return nxt
+    for k in range(horizon, 10):
         cand = day + dt.timedelta(days=k)
         if cand.weekday() >= 5:
             continue
