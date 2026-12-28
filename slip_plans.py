@@ -19,6 +19,8 @@ def near(px, t):
 def straddle(K, T, H, t0, t1):
     """Sells the ATM straddle at t0. Returns net rupees, charges, second both legs were stopped (or None), stops hit."""
     gap = np.abs(T["C"][t0] - T["P"][t0])
+    if np.isnan(gap).all():
+        return np.nan, 0, None, 0        # no prices yet at this time: day dropped for all plans
     j = int(np.nanargmin(gap))
     leg = {r: dict(e=near(T[r][:, j], t0) * (1 - HS), best=np.inf, x=None) for r in "CP"}
     chg = sum(order_charges(v["e"], Q, 1, "S") for v in leg.values())
