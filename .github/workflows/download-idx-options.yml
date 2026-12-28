@@ -91,7 +91,7 @@ jobs:
         run: >
           python breeze_idx_opt_1sec.py --out out_idxopt --skip-list already_on_drive.txt
           --start "${{ inputs.start_date }}" --end "${{ inputs.end_date }}"
-          --symbols "${{ inputs.symbols }}" --otm "${{ inputs.otm }}" --max-days "$MAXD"
+          --symbols "${{ inputs.symbols }}" --otm "${{ inputs.otm }}" --max-days "$MAXD" --max-calls 5000
 
       # Runs even if the download stopped early, so finished days are never lost.
       - name: Upload new data to Drive

@@ -174,7 +174,7 @@ def out_path(out, sym, day):
     return out / f"{sym}_OPT" / str(day.year) / f"{sym}_OPT_{day:%Y-%m-%d}.parquet"
 
 
-def do_index_day(api, sym, day, n, cache):
+def do_index_day(api, sym, day, n, cache, max_calls=10**9):
     step = INDICES[sym][3]
     spot = spot_at(api, sym, day)
     if spot is None:
@@ -196,6 +196,9 @@ def do_index_day(api, sym, day, n, cache):
     best = straddle_atm(df, strikes, day)
     st_atm = best[0] if best else s_atm
     extra = [st_atm + i * step for i in range(-n, n + 1) if st_atm + i * step not in strikes]
+    if extra and len(extra) * 2 * CALLS_PER_CONTRACT + 5 > max_calls - api.lim.calls:
+        print(f"  {sym} {day}: not enough calls left for extra strikes {extra}; kept spot-ATM range")
+        extra = []
     for k in extra:                                   # keep straddle ATM +/- n complete
         for right in ("call", "put"):
             f = fetch_contract_day(api, sym, day, exp, right, k)
@@ -250,7 +253,7 @@ def main(argv=None):
     except SessionError as e:
         print(f"LOGIN/SESSION PROBLEM: {e}"); return 1
     todo = [(d, s) for d in days for s in syms if out_path(out, s, d).name not in skip]
-    per = (2 * a.otm + 2) * 2 * CALLS_PER_CONTRACT + 15   # +1 strike if straddle ATM shifts
+    per = (2 * a.otm + 1) * 2 * CALLS_PER_CONTRACT + 5    # extra strike only if budget allows
     print(f"{len(days)} trading days {start}..{end}; {len(days) * len(syms) - len(todo)} index-days done, "
           f"{len(todo)} to go (~{per} calls each, ~{max(1, a.max_calls // per)} per run)")
 
@@ -259,12 +262,12 @@ def main(argv=None):
     try:
         for d, s in todo:
             left = a.max_calls - api.lim.calls
-            if per + 10 > left:
+            if per > left:
                 print(f"\nStopping before {s} {d}: needs ~{per} calls, {left} left in this run.")
                 result = "cap"; break
             if a.max_days and saved >= a.max_days:
                 result = "max-days"; break
-            df, info = do_index_day(api, s, d, a.otm, cache)
+            df, info = do_index_day(api, s, d, a.otm, cache, a.max_calls)
             if df is None:
                 print(f"  {s} {d}: skipped ({info})"); continue
             p = out_path(out, s, d)
