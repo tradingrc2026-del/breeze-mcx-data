@@ -196,7 +196,8 @@ def main():
     if day.weekday() > 4 and "--force" not in sys.argv:
         raise SystemExit("Weekend: nothing to record. (Use --force on a special session.)")
     if now() > wins[-1][1]:
-        raise SystemExit("Today's recording windows are over.")
+        say("This session's recording window is already over; nothing to record.")
+        return
     if os.name == "nt":
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # stop Windows sleeping while this runs
     kc = KiteConnect(api_key=key)

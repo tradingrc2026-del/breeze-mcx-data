@@ -9,14 +9,15 @@ on:
   workflow_dispatch:
     inputs:
       login_address:
-        description: "Full address shown after the Zerodha login (works once)"
-        required: true
+        description: "Full address shown after the Zerodha login (works once). Blank = only check the setup"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: slippage-recorder
+  group: slippage-recorder${{ inputs.login_address == '' && '-check' || '' }}
 
 env:
   RCLONE_CONFIG_GDRIVE_TYPE: drive
@@ -27,7 +28,29 @@ env:
   DEST: gdrive:Zerodha_Slippage_1sec
 
 jobs:
+  check:
+    if: inputs.login_address == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Google Drive link
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+          rclone mkdir "$DEST" && rclone lsf "$DEST" >/dev/null && echo "Google Drive is connected."
+      - name: Zerodha secrets
+        if: always()
+        env:
+          KITE_API_KEY: ${{ secrets.KITE_API_KEY }}
+          KITE_API_SECRET: ${{ secrets.KITE_API_SECRET }}
+        run: |
+          pip install -q kiteconnect==5.2.2
+          python slippage/cloud_login.py check
+
   morning:
+    if: inputs.login_address != ''
     outputs:
       locked: ${{ steps.login.outputs.locked }}
     runs-on: ubuntu-latest
