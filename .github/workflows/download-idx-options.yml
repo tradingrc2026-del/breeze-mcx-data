@@ -37,7 +37,7 @@ on:
 
 # One Breeze API key for all downloads: run one at a time.
 concurrency:
-  group: breeze-download
+  group: breeze-idx-opt
   cancel-in-progress: false
 
 permissions:

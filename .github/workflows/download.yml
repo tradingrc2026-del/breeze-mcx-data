@@ -33,7 +33,7 @@ on:
 
 # One run at a time, so two runs can never overwrite each other's progress file.
 concurrency:
-  group: breeze-download
+  group: breeze-mcx
   cancel-in-progress: false
 
 permissions:
