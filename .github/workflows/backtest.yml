@@ -47,6 +47,7 @@ jobs:
 
       - name: Study
         run: |
-          mkdir -p data
-          rclone copy gdrive:Zerodha_Slippage_1sec data --include "ticks_*.csv.gz"
-          python slip_gold.py data
+          python slip_inv.py
+          rclone lsf -R --files-only gdrive:Breeze_MCX_1sec | grep -E "OPT.*parquet" | sort | tail -3 > last.txt; cat last.txt
+          f=$(tail -1 last.txt); rclone copyto "gdrive:Breeze_MCX_1sec/$f" x.parquet
+          python -c "import pandas as pd;d=pd.read_parquet('x.parquet');print(d.dtypes);print(d.head(3).to_string());print(len(d));print(d.nunique())"
