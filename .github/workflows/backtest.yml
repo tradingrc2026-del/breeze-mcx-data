@@ -42,10 +42,14 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: |
-          pip install -q pandas pyarrow
+          pip install -q pandas pyarrow numba
           sudo apt-get update -qq && sudo apt-get install -y -qq rclone
 
       - name: Study
         run: |
-          rclone copy gdrive:Breeze_MCX_1sec data --include "*.csv.gz" --transfers 16 --checkers 16
-          python slip_inv.py
+          rclone copy gdrive:Breeze_SENSEX_OPT_1sec data/sx --include "*.parquet" --transfers 8
+          rclone copy gdrive:Breeze_IDX_OPT_1sec data/idx --include "*.parquet" --transfers 8
+          rclone copy gdrive:Breeze_MCX_1sec data/mcx --include "*.csv.gz" --transfers 16 --checkers 16
+          python slip_assume.py
+          rclone copy out "gdrive:Backtests/2026-12-30_slippage_assumptions"
+          ls -la out
