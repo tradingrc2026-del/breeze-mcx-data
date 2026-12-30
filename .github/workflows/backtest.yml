@@ -45,15 +45,8 @@ jobs:
           pip install -q pandas pyarrow
           sudo apt-get update -qq && sudo apt-get install -y -qq rclone
 
-      - name: Get option data from Google Drive
+      - name: Study
         run: |
           mkdir -p data
-          rclone copy gdrive:Breeze_IDX_OPT_1sec data/Breeze_IDX_OPT_1sec --include "*.parquet" --transfers 8
-          rclone copy gdrive:Breeze_SENSEX_OPT_1sec data/Breeze_SENSEX_OPT_1sec --include "*.parquet" --transfers 8
-          du -sh data; find data -name '*.parquet' | wc -l
-      - name: Run study
-        run: |
-          python slip_plans.py data results
-          for f in plans; do echo "BEGIN $f"; base64 -w 4000 results/$f.csv.gz; echo "END $f"; done
-      - name: Save results to Google Drive
-        run: rclone copy results "gdrive:Backtests/2026-12-28_slippage_validation"
+          rclone copy gdrive:Zerodha_Slippage_1sec data --include "ticks_*.csv.gz"
+          python slip_gold.py data
