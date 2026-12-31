@@ -1,0 +1,26 @@
+name: Probe Gold Mini code
+on:
+  workflow_dispatch:
+    inputs:
+      session_token: {description: "Today's Breeze session token", required: true}
+      probe_day: {default: "2026-12-30"}
+concurrency: {group: breeze-probe-gold, cancel-in-progress: false}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q breeze-connect pandas
+      - name: Mask token
+        env: {TOK: "${{ inputs.session_token }}"}
+        run: echo "::add-mask::$TOK"
+      - name: Probe
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token }}
+          PROBE_DAY: ${{ inputs.probe_day }}
+        run: python tools/probe_gold.py
