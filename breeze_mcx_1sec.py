@@ -234,9 +234,10 @@ def manifest_path():
 def load_manifest():
     _manifest.clear()
     _atm.clear()
-    d = os.path.join(OUT_DIR, SYMBOL)
-    files = sorted(f for f in os.listdir(d) if f.startswith("manifest") and f.endswith(".txt")) if os.path.isdir(d) else []
-    for line in (ln for f in files for ln in open(os.path.join(d, f))):
+    mdir = os.path.join(OUT_DIR, SYMBOL)
+    files = sorted(f for f in os.listdir(mdir) if f.startswith("manifest") and f.endswith(".txt")) if os.path.isdir(mdir) else []
+    lines = [ln for f in files for ln in open(os.path.join(mdir, f))]
+    for line in lines:
         line = line.strip()
         if not line:
             continue
