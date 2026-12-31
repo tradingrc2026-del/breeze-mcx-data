@@ -9,14 +9,22 @@ on:
         options: [drive-check, test, full]
         default: test
       symbol:
-        description: "MCX contract: CRUDE (Crude Oil) or GOLDM (Gold Mini)"
+        description: "MCX contract: CRUDE (Crude Oil) or GOLDMI (Gold Mini; Breeze code GOLDMI)"
         type: choice
-        options: [CRUDE, GOLDM]
+        options: [CRUDE, GOLDMI]
         default: CRUDE
       start_date:
         description: "Oldest day to download YYYY-MM-DD (blank = 3 years back, 2023-12-26)"
         type: string
         default: ""
+      end_date:
+        description: "Newest day to download YYYY-MM-DD (blank = yesterday)"
+        type: string
+        default: ""
+      chain:
+        description: "Parallel chain name (A, B, C...). Each chain keeps its own progress file; give chains date ranges that do not overlap."
+        type: string
+        default: "main"
       from_time:
         description: "Download only from this time of day until the close (HH:MM, e.g. 15:30; 09:00 = whole session)"
         type: string
@@ -31,9 +39,9 @@ on:
         required: false
         default: ""
 
-# One run at a time, so two runs can never overwrite each other's progress file.
+# One run at a time per contract + chain; different chains keep separate progress files.
 concurrency:
-  group: breeze-mcx
+  group: breeze-mcx-${{ inputs.symbol }}-${{ inputs.chain }}
   cancel-in-progress: false
 
 permissions:
@@ -48,11 +56,13 @@ jobs:
       SYMBOL: ${{ inputs.symbol }}
       # per-contract presets (Gold Mini: futures expire ~5th, options ~26th of the month before,
       # strikes every 500, ATM taken at 15:35 to match the Gold Mini straddle)
-      STRIKE_STEP: ${{ inputs.symbol == 'GOLDM' && '500' || '50' }}
+      STRIKE_STEP: ${{ inputs.symbol == 'GOLDMI' && '500' || '50' }}
       N_STRIKES: "2"
-      FUT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDM' && '5' || '19' }}
-      OPT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDM' && '26' || '16' }}
+      FUT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDMI' && '5' || '19' }}
+      OPT_NOMINAL_DAY: ${{ inputs.symbol == 'GOLDMI' && '26' || '16' }}
       ATM_TIME: "15:35"
+      MANIFEST_NAME: ${{ inputs.chain == 'main' && 'manifest.txt' || format('manifest_{0}.txt', inputs.chain) }}
+      EXPIRIES_NAME: ${{ inputs.chain == 'main' && 'expiries.json' || format('expiries_{0}.json', inputs.chain) }}
       SESSION_START: ${{ inputs.from_time || '09:00' }}
       START_DATE: ${{ inputs.start_date || '2023-12-26' }}
       RCLONE_CONFIG_GDRIVE_TYPE: drive
@@ -106,7 +116,7 @@ jobs:
         run: |
           mkdir -p out/$SYMBOL
           set +e
-          rclone copy "gdrive:$DEST/$SYMBOL" out/$SYMBOL --max-depth 1 --include "manifest.txt" --include "expiries.json"
+          rclone copy "gdrive:$DEST/$SYMBOL" out/$SYMBOL --max-depth 1 --include "manifest*.txt" --include "expiries*.json"
           rc=$?
           set -e
           if [ $rc -eq 3 ]; then
@@ -124,7 +134,7 @@ jobs:
           BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
           BREEZE_SESSION_TOKEN: ${{ inputs.session_token || secrets.BREEZE_SESSION_TOKEN }}
           OUT_DIR: out
-          END_DATE: auto
+          END_DATE: ${{ inputs.end_date || 'auto' }}
           TEST_DAYS: ${{ inputs.mode == 'test' && '2' || '' }}
           RECHECK_UNAVAILABLE: ${{ inputs.mode == 'test' && '1' || '' }}
           INCLUDE_OPTIONS: ${{ inputs.include_options }}
@@ -134,5 +144,9 @@ jobs:
       - name: Upload new data and progress to Drive
         if: always() && inputs.mode != 'drive-check' && steps.restore.outcome == 'success'
         run: |
-          rclone copy out "gdrive:$DEST" --transfers 8 --exclude "*.tmp" --stats-one-line --stats 60s
+          # other chains' progress files were only read here; upload just this chain's own
+          rclone copy out "gdrive:$DEST" --transfers 8 --exclude "*.tmp" --exclude "/*/manifest*.txt" --exclude "/*/expiries*.json" --stats-one-line --stats 60s
+          for f in "$MANIFEST_NAME" "$EXPIRIES_NAME"; do
+            if [ -f "out/$SYMBOL/$f" ]; then rclone copyto "out/$SYMBOL/$f" "gdrive:$DEST/$SYMBOL/$f"; fi
+          done
           echo "Uploaded to Google Drive folder: $DEST"

@@ -227,16 +227,16 @@ def paths(name, day):
 
 
 def manifest_path():
-    return os.path.join(OUT_DIR, SYMBOL, "manifest.txt")
+    # each parallel chain appends to its own file (MANIFEST_NAME); all are read on start
+    return os.path.join(OUT_DIR, SYMBOL, os.environ.get("MANIFEST_NAME") or "manifest.txt")
 
 
 def load_manifest():
     _manifest.clear()
     _atm.clear()
-    p = manifest_path()
-    if not os.path.exists(p):
-        return
-    for line in open(p):
+    d = os.path.join(OUT_DIR, SYMBOL)
+    files = sorted(f for f in os.listdir(d) if f.startswith("manifest") and f.endswith(".txt")) if os.path.isdir(d) else []
+    for line in (ln for f in files for ln in open(os.path.join(d, f))):
         line = line.strip()
         if not line:
             continue
@@ -409,8 +409,10 @@ def expiry_not_enforced():
 
 
 def load_cal():
-    p = os.path.join(OUT_DIR, SYMBOL, "expiries.json")
-    cal = json.load(open(p)) if os.path.exists(p) else {}
+    p = os.path.join(OUT_DIR, SYMBOL, os.environ.get("EXPIRIES_NAME") or "expiries.json")
+    base = os.path.join(OUT_DIR, SYMBOL, "expiries.json")
+    src = p if os.path.exists(p) else base
+    cal = json.load(open(src)) if os.path.exists(src) else {}
     for k in ("fut", "opt", "unavailable"):
         cal.setdefault(k, {})
     for k in ("fut", "opt"):
