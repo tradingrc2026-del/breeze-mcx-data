@@ -138,6 +138,7 @@ jobs:
           TEST_DAYS: ${{ inputs.mode == 'test' && '2' || '' }}
           RECHECK_UNAVAILABLE: ${{ inputs.mode == 'test' && '1' || '' }}
           INCLUDE_OPTIONS: ${{ inputs.include_options }}
+          PYTHONUNBUFFERED: "1"
         run: python breeze_mcx_1sec.py
 
       # Runs even if the download step stopped early, so partial progress is never lost.
