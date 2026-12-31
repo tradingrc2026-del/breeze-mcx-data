@@ -79,17 +79,18 @@ for day in sorted(files):
         continue
     exp = exps[0]
     strikes = sorted({k for (r, e, k) in contracts if e == exp and (("CE", e, k) in contracts) and (("PE", e, k) in contracts)})
-    if not strikes:
+    if len(strikes) < 3:
         continue
     loaded = {}
     for k in strikes:
         loaded[k] = (load(contracts[("CE", exp, k)]), load(contracts[("PE", exp, k)]))
-    last_s = max(max(c.s.max(), p.s.max()) for c, p in loaded.values())
-    close_s = 23 * 3600 + (55 if last_s > 23 * 3600 + 31 * 60 else 30) * 60
+    # MCX closes 23:55 while US daylight saving is off (2 Nov 2026 to 7 Mar 2027 here), else 23:30
+    winter = day >= "2026-11-02" or day < "2026-03-09"
+    close_s = 23 * 3600 + (55 if winter else 30) * 60
     S0, S1 = 15 * 3600 + 30 * 60, close_s - 1
     ser = {k: (series(c, S0, S1), series(p, S0, S1)) for k, (c, p) in loaded.items()}
 
-    def synth_fwd(sec):
+    def synth_fwd(sec, ser=ser):           # bind this day's series (no late binding)
         best = None
         for k, ((cp, _), (pp, _)) in ser.items():
             c, p = cp.loc[sec], pp.loc[sec]
