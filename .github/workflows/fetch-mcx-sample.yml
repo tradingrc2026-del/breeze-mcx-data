@@ -1,0 +1,28 @@
+name: Fetch MCX sample (for vendor comparison)
+on:
+  workflow_dispatch:
+    inputs:
+      session_token: {description: "Today's Breeze session token", required: true}
+      contracts: {description: "day,code,expiry,right,strike; ...", required: true}
+      calls_per_min: {default: "10"}
+concurrency: {group: breeze-sample, cancel-in-progress: false}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q breeze-connect pandas
+      - name: Mask token
+        env: {TOK: "${{ inputs.session_token }}"}
+        run: echo "::add-mask::$TOK"
+      - name: Fetch
+        env:
+          BREEZE_API_KEY: ${{ secrets.BREEZE_API_KEY }}
+          BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
+          BREEZE_SESSION_TOKEN: ${{ inputs.session_token }}
+          CONTRACTS: ${{ inputs.contracts }}
+          CALLS_PER_MIN: ${{ inputs.calls_per_min }}
+        run: python tools/fetch_mcx_sample.py
