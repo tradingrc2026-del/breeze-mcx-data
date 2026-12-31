@@ -111,6 +111,7 @@ for day in sorted(files):
     entry = float(strad.loc[15 * 3600 + 35 * 60: 15 * 3600 + 36 * 60].mean())
     pnl = entry - strad                                # points per lot, per second
     dte = (pd.Timestamp(exp) - pd.Timestamp(day)).days
+    print(day, "exp", exp, "strikes", strikes, "F0", round(F0), "close", close_s // 60, flush=True)
     paths[day] = dict(pnl=pnl, close=close_s, entry=entry, k=k_live, F0=F0, ser=ser, synth=synth_fwd, dte=dte, exp=exp)
     days_out.append(dict(day=day, exp=exp, dte=dte, close=f"{close_s // 3600}:{close_s % 3600 // 60:02d}", F0=round(F0, 1),
                          strike=k_live, entry=round(entry, 1), n_strikes=len(strikes)))
@@ -201,14 +202,24 @@ trail = pd.DataFrame(trail_rows).sort_values("total_vs_hold_pts", ascending=Fals
 trail.to_csv(os.path.join(out_dir, "q2_trailing.csv"), index=False)
 
 # ---------- 3. exit + re-entry ----------
+DIAG = defaultdict(int)
+
+
 def reentry_leg(p, t2_mb, t3_mb, step=500):
     s2, s3 = p["close"] - t2_mb * 60, p["close"] - t3_mb * 60
     F = p["synth"](s2)
     if np.isnan(F):
+        DIAG["no_forward"] += 1
         return np.nan
     k = int(round(F / step) * step)
     if k not in p["ser"]:
-        return np.nan
+        near = min(p["ser"], key=lambda x: abs(x - F))
+        if abs(near - F) > 500:
+            DIAG["strike_not_downloaded"] += 1
+            return np.nan
+        DIAG["used_nearest_downloaded_strike"] += 1
+        k = near
+    DIAG["ok"] += 1
     (cp, _), (pp, _) = p["ser"][k]
     e = float((cp + pp).loc[s2: s2 + 30].mean())          # 30 s to work the entry
     x = float((cp + pp).loc[s3])
@@ -230,7 +241,10 @@ for t2 in range(45, 14, -1):
                                 mean_pts=ok.mean(), median_pts=np.median(ok), win_pct=(ok > 0).mean() * 100,
                                 worst_pts=ok.min(), t=ok.mean() / (ok.std(ddof=1) / np.sqrt(len(ok))),
                                 first_half_mean=ok[:half].mean(), second_half_mean=ok[half:].mean()))
-re_tbl = pd.DataFrame(re_rows).sort_values("mean_pts", ascending=False)
+print("re-entry diagnostics:", dict(DIAG), "rows:", len(re_rows), flush=True)
+re_tbl = pd.DataFrame(re_rows)
+if len(re_tbl):
+    re_tbl = re_tbl.sort_values("mean_pts", ascending=False)
 re_tbl.to_csv(os.path.join(out_dir, "q3_reentry_leg.csv"), index=False)
 
 # full plan: exit main at T1, re-enter half size at T2, exit at T3; compare with holding to close-10
@@ -278,6 +292,7 @@ res["exit_best"] = exit_tbl.sort_values("mean_pts", ascending=False).head(5).to_
 res["exit_live"] = exit_tbl[exit_tbl.min_before_close == 10].to_dict("records")
 res["trail_top"] = trail.head(8).to_dict("records")
 res["reentry_top"] = re_tbl.head(10).to_dict("records")
+res["reentry_diag"] = dict(DIAG)
 res["plan_top"] = plan.head(10).to_dict("records")
 res["hold_total_pts"] = float(hold.sum())
 with open(os.path.join(out_dir, "summary.json"), "w") as f:

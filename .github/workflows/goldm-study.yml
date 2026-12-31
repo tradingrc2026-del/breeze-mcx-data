@@ -2,7 +2,7 @@ name: Gold Mini evening study (1-second)
 
 # Reads the Gold Mini 1-second data already on Google Drive (Breeze_MCX_1sec/GOLDMI; the
 # parallel download chains left several folders with that name, so each is copied by its id),
-# runs tools/goldm_evening_study.py and saves the results to Drive and as a run artifact.
+# runs tools/goldm_evening_study.py and saves the results to Drive only (this repo is public).
 on:
   workflow_dispatch:
     inputs:
@@ -47,7 +47,3 @@ jobs:
         run: python tools/goldm_evening_study.py data out
       - name: Save results to Drive
         run: rclone copy out "gdrive:Breeze_MCX_1sec/GOLDMI_study_$(date -u +%Y-%m-%d)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: goldm-study
-          path: out
