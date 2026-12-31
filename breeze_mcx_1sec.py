@@ -358,7 +358,7 @@ def probe(kind, expiry, right, strike, day):
         return pd.DataFrame()
 
 
-def resolve_month(key, cal):
+def resolve_month(key, cal, fut_only=False):
     y, m = map(int, key.split("-"))
     if key not in cal["fut"]:
         nom = date(y, m, FUT_NOMINAL_DAY)
@@ -374,11 +374,19 @@ def resolve_month(key, cal):
             raise ExpiryNotFound(f"no futures contract data for {key}")
         cal["fut"][key] = found.isoformat()
         print("futures expiry", key, "->", cal["fut"][key])
+    if fut_only:
+        return
     if INCLUDE_OPTIONS and key not in cal["opt"]:
         nom = date(y, m, OPT_NOMINAL_DAY)
+        # the future to price the options from: this month's, unless it has already expired
+        # by the probe day (Gold Mini: options ~26th of month M sit on the future of month M+1)
+        fkey = key
+        if date.fromisoformat(cal["fut"][key]) < week_before(nom):
+            fkey = next_key(key)
+            resolve_month(fkey, cal, fut_only=True)
         fdf, pday = pd.DataFrame(), None
         for pday in probe_days(week_before(nom)):          # first non-holiday day with futures data
-            fdf = probe("fut", date.fromisoformat(cal["fut"][key]), "others", 0, pday)
+            fdf = probe("fut", date.fromisoformat(cal["fut"][fkey]), "others", 0, pday)
             if not fdf.empty:
                 break
         if fdf.empty:
