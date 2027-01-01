@@ -361,7 +361,8 @@ def probe(kind, expiry, right, strike, day):
 
 def resolve_month(key, cal, fut_only=False):
     y, m = map(int, key.split("-"))
-    if key not in cal["fut"]:
+    cal.setdefault("nofut", {})
+    if key not in cal["fut"] and key not in cal["nofut"]:
         nom = date(y, m, FUT_NOMINAL_DAY)
         found = None
         for pday in probe_days(week_before(nom)):          # skip holidays: try a few earlier days
@@ -372,9 +373,17 @@ def resolve_month(key, cal, fut_only=False):
             if found:
                 break
         if not found:
-            raise ExpiryNotFound(f"no futures contract data for {key}")
-        cal["fut"][key] = found.isoformat()
-        print("futures expiry", key, "->", cal["fut"][key])
+            if fut_only or not INCLUDE_OPTIONS:
+                raise ExpiryNotFound(f"no futures contract data for {key}")
+            # this month's future is missing in Breeze; the month's options (and the days after
+            # the future's expiry) can still be priced from next month's future
+            cal["nofut"][key] = date.today().isoformat()
+            print("no futures contract data for", key, "- using the next month's future")
+        else:
+            cal["fut"][key] = found.isoformat()
+            print("futures expiry", key, "->", cal["fut"][key])
+    if key in cal["nofut"] and fut_only:
+        raise ExpiryNotFound(f"no futures contract data for {key}")
     if fut_only:
         return
     if INCLUDE_OPTIONS and key not in cal["opt"]:
@@ -382,7 +391,7 @@ def resolve_month(key, cal, fut_only=False):
         # the future to price the options from: this month's, unless it has already expired
         # by the probe day (Gold Mini: options ~26th of month M sit on the future of month M+1)
         fkey = key
-        if date.fromisoformat(cal["fut"][key]) < week_before(nom):
+        if key not in cal["fut"] or date.fromisoformat(cal["fut"][key]) < week_before(nom):
             fkey = next_key(key)
             resolve_month(fkey, cal, fut_only=True)
         fdf, pday = pd.DataFrame(), None
@@ -446,7 +455,7 @@ def ensure_expiries(day, cal, cal_path):
 
     def resolve(key):
         global _enforce_checked
-        if key in cal["fut"] and (not INCLUDE_OPTIONS or key in cal["opt"]):
+        if (key in cal["fut"] or key in cal.get("nofut", {})) and (not INCLUDE_OPTIONS or key in cal["opt"]):
             return
         un = cal["unavailable"].get(key)
         if un and not os.environ.get("RECHECK_UNAVAILABLE") and (date.today() - date.fromisoformat(un)).days < UNAVAILABLE_RETRY_DAYS:
