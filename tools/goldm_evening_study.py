@@ -88,8 +88,8 @@ for day in sorted(files):
     loaded = {}
     for k in strikes:
         loaded[k] = (load(contracts[("CE", exp, k)]), load(contracts[("PE", exp, k)]))
-    # MCX closes 23:55 while US daylight saving is off (2 Nov 2026 to 7 Mar 2027 here), else 23:30
-    winter = day >= "2026-11-02" or day < "2026-03-09"
+    # MCX closes 23:55 while US daylight saving is off, else 23:30
+    winter = ("2025-11-03" <= day <= "2026-03-08") or day >= "2026-11-02" or day <= "2025-03-07"
     close_s = 23 * 3600 + (55 if winter else 30) * 60
     S0, S1 = 15 * 3600 + 30 * 60, close_s - 1
     ser = {k: (series(c, S0, S1), series(p, S0, S1)) for k, (c, p) in loaded.items()}
