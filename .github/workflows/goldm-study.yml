@@ -43,9 +43,10 @@ jobs:
             rclone copy gdrive: data/GOLDMI --drive-root-folder-id "$id" --include "*.csv.gz" --transfers 16 --checkers 16
           done
           echo "Contracts: $(ls data/GOLDMI | wc -l)  Files: $(find data/GOLDMI -name '*.csv.gz' | wc -l)"; du -sh data
-      - name: Run study (all days, and 15 Oct onwards)
+      - name: Run study (all days, 15 Oct onwards, winter from 2 Nov)
         run: |
           python tools/goldm_evening_study.py data out/all_days
           python tools/goldm_evening_study.py data out/from_15_oct 2026-10-15
+          python tools/goldm_evening_study.py data out/winter_from_2_nov 2026-11-02
       - name: Save results to Drive
         run: rclone copy out "gdrive:Breeze_MCX_1sec/GOLDMI_study_$(date -u +%Y-%m-%d)"

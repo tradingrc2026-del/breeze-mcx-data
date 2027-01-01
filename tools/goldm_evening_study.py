@@ -253,22 +253,28 @@ re_tbl.to_csv(os.path.join(out_dir, "q3_reentry_leg.csv"), index=False)
 
 # full plan: exit main at T1, re-enter half size at T2, exit at T3; compare with holding to close-10
 plan_rows = []
-for t1 in (60, 55, 50, 45, 40, 35, 30, 25):
-    for t2 in (40, 35, 30, 27, 25, 22, 20):
-        if t2 >= t1:
-            continue
-        for t3 in (12, 10, 8):
-            for size in (0.5, 1.0):
-                tot = []
-                for p in paths.values():
-                    main = at(p, p["close"], t1)
-                    r = reentry_leg(p, t2, t3, 1000)
-                    r = 0.0 if np.isnan(r) else r
-                    tot.append(main + size * r - at(p, p["close"], 10))
-                d = np.array(tot)
-                plan_rows.append(dict(main_exit_mb=t1, reenter_mb=t2, reexit_mb=t3, reentry_size=size,
+# variants: (share exited at T1, re-entry size at T2); whatever is not exited at T1 is held to T3
+VARIANTS = {"full_out_half_back": (1.0, 0.5), "full_out_full_back": (1.0, 1.0), "half_out_hold_half": (0.5, 0.0)}
+plist = list(paths.values())
+main_at = {mb: np.array([at(p, p["close"], mb) for p in plist]) for mb in range(5, 61)}
+re_cache = {}
+for t2 in range(40, 14, -1):
+    for t3 in (12, 11, 10, 9, 8):
+        if t3 < t2:
+            re_cache[(t2, t3)] = np.nan_to_num(np.array([reentry_leg(p, t2, t3, 1000) for p in plist]))
+for t1 in range(60, 19, -1):
+    for t2 in range(min(t1 - 1, 40), 14, -1):
+        for t3 in (12, 11, 10, 9, 8):
+            if t3 >= t2:
+                continue
+            for name, (f, g) in VARIANTS.items():
+                if g == 0 and t2 != min(t1 - 1, 40):
+                    continue                     # no re-entry: T2 is irrelevant, keep one row
+                d = f * main_at[t1] + (1 - f) * main_at[t3] + g * re_cache[(t2, t3)] - main_at[10]
+                plan_rows.append(dict(variant=name, main_exit_mb=t1, reenter_mb=t2 if g else None, reexit_mb=t3,
                                       total_vs_hold_pts=d.sum(), mean_vs_hold=d.mean(),
-                                      t=d.mean() / (d.std(ddof=1) / np.sqrt(len(d))), better_days_pct=(d > 0).mean() * 100))
+                                      t=d.mean() / (d.std(ddof=1) / np.sqrt(len(d))), better_days_pct=(d > 0).mean() * 100,
+                                      worst_vs_hold=d.min()))
 plan = pd.DataFrame(plan_rows).sort_values("total_vs_hold_pts", ascending=False)
 plan.to_csv(os.path.join(out_dir, "q3_full_plan.csv"), index=False)
 
