@@ -26,6 +26,8 @@ COST_RT = 3.0          # points per lot for one buy-back of both legs (spread + 
 STEP = 500
 
 data_dir, out_dir = sys.argv[1], sys.argv[2]
+DAY_FROM = sys.argv[3] if len(sys.argv) > 3 else "0000-00-00"      # optional date window
+DAY_TO = sys.argv[4] if len(sys.argv) > 4 else "9999-99-99"
 os.makedirs(out_dir, exist_ok=True)
 root = os.path.join(data_dir, "GOLDMI")
 
@@ -73,6 +75,8 @@ vol_rows = []
 paths = {}            # day -> dict with straddle series etc.
 
 for day in sorted(files):
+    if not (DAY_FROM <= day <= DAY_TO):
+        continue
     contracts = files[day]
     exps = sorted({e for (_, e, _) in contracts if e > day})
     if not exps:
@@ -112,7 +116,6 @@ for day in sorted(files):
     entry = float(strad.loc[15 * 3600 + 35 * 60: 15 * 3600 + 36 * 60].mean())
     pnl = entry - strad                                # points per lot, per second
     dte = (pd.Timestamp(exp) - pd.Timestamp(day)).days
-    print(day, "exp", exp, "strikes", strikes, "F0", round(F0), "close", close_s // 60, flush=True)
     paths[day] = dict(pnl=pnl, close=close_s, entry=entry, k=k_live, F0=F0, ser=ser, synth=synth_fwd, dte=dte, exp=exp)
     days_out.append(dict(day=day, exp=exp, dte=dte, close=f"{close_s // 3600}:{close_s % 3600 // 60:02d}", F0=round(F0, 1),
                          strike=k_live, entry=round(entry, 1), n_strikes=len(strikes)))
@@ -242,7 +245,7 @@ for t2 in range(45, 14, -1):
                                 mean_pts=ok.mean(), median_pts=np.median(ok), win_pct=(ok > 0).mean() * 100,
                                 worst_pts=ok.min(), t=ok.mean() / (ok.std(ddof=1) / np.sqrt(len(ok))),
                                 first_half_mean=ok[:half].mean(), second_half_mean=ok[half:].mean()))
-print("re-entry diagnostics:", dict(DIAG), "rows:", len(re_rows), flush=True)
+print("re-entry rows:", len(re_rows), flush=True)
 re_tbl = pd.DataFrame(re_rows)
 if len(re_tbl):
     re_tbl = re_tbl.sort_values("mean_pts", ascending=False)
@@ -289,6 +292,58 @@ if len(vol):
 vsum = pd.DataFrame(vsum).sort_values("minutes", ascending=False)
 vsum.to_csv(os.path.join(out_dir, "q4_volume_by_band.csv"), index=False)
 
+# ---------- late surge check by clock time ----------
+def clk(h, m):
+    return h * 3600 + m * 60
+
+
+surge_rows = []
+for day, p in paths.items():
+    last = p["close"] - 1
+    def sv(sec, k=None):
+        sec = min(sec, last)
+        if k is None:
+            return p["entry"] - float(p["pnl"].loc[sec])          # 15:35 strike straddle
+        (cp, _), (pp, _) = p["ser"][k]
+        return float(cp.loc[sec] + pp.loc[sec])
+    F = p["synth"](clk(23, 0))
+    ka = int(round(F / 1000) * 1000) if not np.isnan(F) else None
+    if ka not in p["ser"]:
+        ka = min(p["ser"], key=lambda x: abs(x - F)) if not np.isnan(F) else None
+    row = dict(day=day, session="winter" if p["close"] > clk(23, 40) else "summer", dte=p["dte"])
+    for a, b in ((clk(23, 0), clk(23, 20)), (clk(23, 10), clk(23, 20)), (clk(23, 20), clk(23, 30)),
+                 (clk(23, 15), clk(23, 30)), (clk(23, 30), clk(23, 45)), (clk(22, 30), clk(23, 0))):
+        tag = f"{a // 3600}{a % 3600 // 60:02d}_{b // 3600}{b % 3600 // 60:02d}"
+        if a >= last:
+            continue
+        row[f"live_{tag}"] = sv(b) - sv(a)
+        if ka is not None:
+            base = sv(a, ka)
+            row[f"atm_{tag}"] = sv(b, ka) - base
+            row[f"atm_{tag}_pct"] = (sv(b, ka) - base) / base * 100 if base > 0 else np.nan
+    surge_rows.append(row)
+surge = pd.DataFrame(surge_rows)
+surge.to_csv(os.path.join(out_dir, "surge_by_day.csv"), index=False)
+sg = []
+if len(surge):
+    surge["period"] = np.where(surge.day < "2026-10-15", "A: before 15 Oct", "B: from 15 Oct")
+    surge["week"] = pd.to_datetime(surge.day).dt.to_period("W").astype(str)
+    cols = [c for c in surge.columns if c.startswith(("atm_", "live_"))]
+    for (per, ses), g in surge.groupby(["period", "session"]):
+        r = dict(period=per, session=ses, days=len(g))
+        for c in cols:
+            x = g[c].dropna()
+            if len(x) > 2:
+                r[c + "_mean"] = x.mean()
+                r[c + "_rise_pct_days"] = (x > 0).mean() * 100
+                r[c + "_t"] = x.mean() / (x.std(ddof=1) / np.sqrt(len(x))) if x.std() > 0 else 0
+        sg.append(r)
+    pd.DataFrame(sg).to_csv(os.path.join(out_dir, "surge_by_period.csv"), index=False)
+    wk = surge.groupby("week")[[c for c in cols if c.endswith("_pct") or c.startswith("atm_2320_2330")]].mean()
+    wk["days"] = surge.groupby("week").size()
+    wk.to_csv(os.path.join(out_dir, "surge_by_week.csv"))
+res["surge_by_period"] = sg
+
 res["exit_best"] = exit_tbl.sort_values("mean_pts", ascending=False).head(5).to_dict("records")
 res["exit_live"] = exit_tbl[exit_tbl.min_before_close == 10].to_dict("records")
 res["trail_top"] = trail.head(8).to_dict("records")
@@ -298,4 +353,4 @@ res["plan_top"] = plan.head(10).to_dict("records")
 res["hold_total_pts"] = float(hold.sum())
 with open(os.path.join(out_dir, "summary.json"), "w") as f:
     json.dump(res, f, indent=1, default=float)
-print(json.dumps({k: res[k] for k in ("days", "first_day", "last_day", "summer_days", "winter_days", "hold_total_pts")}, default=float))
+print("days analysed:", N, flush=True)      # this repo is public: results go to Drive only, nothing else in the log
