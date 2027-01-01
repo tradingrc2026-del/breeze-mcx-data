@@ -122,51 +122,69 @@ for day in sorted(files):
     def sets(sec):
         F = fwd(sec)
         if np.isnan(F):
-            return None, None
+            return None
         k0 = int(round(F / 1000) * 1000)
         if k0 not in ser:
-            return None, None
-        three = [k0 - 500, k0, k0 + 500]
-        return [k0], (three if all(k in ser for k in three) else None)
+            return None
+        out = {"single_atm": [("CE", k0, 1.0), ("PE", k0, 1.0)],
+               "three_strikes": [(r, k, 1 / 3) for k in (k0 - 500, k0, k0 + 500) for r in ("CE", "PE")],
+               # busy legs only: calls at ATM and above, puts at ATM and below (no in-the-money legs)
+               "atm_otm_2": [("CE", k0, .5), ("CE", k0 + 500, .5), ("PE", k0, .5), ("PE", k0 - 500, .5)],
+               "atm_otm_3": [("CE", k0 + i, 1 / 3) for i in (0, 500, 1000)] + [("PE", k0 - i, 1 / 3) for i in (0, 500, 1000)]}
+        return {n: (legs if all(k in ser for _, k, _ in legs) else None) for n, legs in out.items()}
 
-    one_e, three_e = sets(clk(15, 35, 30))
-    one_r, three_r = sets(clk(23, 21, 0))
-    if one_e is None:
+    E, R = sets(clk(15, 35, 30)), sets(clk(23, 21, 0))
+    if E is None:
         diag["no_entry_strike"] += 1
         continue
-    # entry price as in the earlier studies: mean straddle 15:35-15:36 (same for both set-ups)
-    def entry_px(k):
-        (cp, _), (pp, _) = ser[k]
-        return float((cp + pp).loc[clk(15, 35): clk(15, 36)].mean())
+    R = R or {}
 
-    for setup, ke, kr in (("single_atm", one_e, one_r), ("three_strikes", three_e, three_r)):
+    def leg_px(r, k, a, b=None):
+        (cp, cv), (pp, pv) = ser[k]
+        x = cp if r == "CE" else pp
+        return float(x.loc[a:b].mean()) if b else float(x.loc[a])
+
+    def legs_win(legs, win):            # weighted sum of leg prices averaged over the window slices
+        h, m = WINDOWS[win]
+        return float(np.mean([sum(w * leg_px(r, k, clk(h, m + i, 30)) for r, k, w in legs) for i in range(5)]))
+
+    def legs_entry(legs):
+        return sum(w * leg_px(r, k, clk(15, 35), clk(15, 36)) for r, k, w in legs)
+
+    def leg_vol(r, k, win):
+        h, m = WINDOWS[win]
+        (_, cv), (_, pv) = ser[k]
+        v = cv if r == "CE" else pv
+        return float(v.loc[clk(h, m): clk(h, m + 4, 59)].sum())
+
+    for setup, ke in E.items():
+        kr = R.get(setup)
         if ke is None:
             diag[f"{setup}_entry_strikes_missing"] += 1
             continue
-        entry = np.mean([entry_px(k) for k in ke])
-        main_x = np.mean([strad_win(k, "main_exit_2310") for k in ke])
-        final_hold = np.mean([strad_win(k, "final_exit_2345") for k in ke])
-        hold = entry - final_hold
-        r = dict(day=day, setup=setup, strikes_entry="/".join(map(str, ke)), hold=hold,
+        entry = legs_entry(ke)
+        main_x = legs_win(ke, "main_exit_2310")
+        hold = entry - legs_win(ke, "final_exit_2345")
+        r = dict(day=day, setup=setup, legs_entry=" ".join(f"{a}{k}" for a, k, _ in ke), hold=hold,
                  main_exit_only=entry - main_x)
         if kr is not None:
-            re_leg = np.mean([strad_win(k, "reentry_2321") - strad_win(k, "final_exit_2345") for k in kr]) - COST_RT
-            r.update(strikes_reentry="/".join(map(str, kr)), reentry_leg=re_leg,
+            re_leg = legs_win(kr, "reentry_2321") - legs_win(kr, "final_exit_2345") - COST_RT
+            r.update(legs_reentry=" ".join(f"{a}{k}" for a, k, _ in kr), reentry_leg=re_leg,
                      full_re=(entry - main_x) + re_leg, half_re=(entry - main_x) + 0.5 * re_leg)
         else:
             diag[f"{setup}_reentry_strikes_missing"] += 1
         rows.append(r)
-
-        # capacity: lots per leg that can be worked in each 5-minute window, equal split over the strikes
-        for win, ks in (("entry_1535", ke), ("main_exit_2310", ke), ("final_exit_2345_hold", ke),
-                        ("reentry_2321", kr), ("final_exit_2345_reentry", kr)):
-            if ks is None:
+        # capacity (lots of the whole position per leg side): each leg gets weight w of the lots,
+        # so position lots = min over legs of (participation * leg volume / w)
+        for win, legs in (("entry_1535", ke), ("main_exit_2310", ke), ("final_exit_2345_hold", ke),
+                          ("reentry_2321", kr), ("final_exit_2345_reentry", kr)):
+            if legs is None:
                 continue
-            w = "final_exit_2345" if win.startswith("final") else win
-            per = [min(vol_win(k, w)) for k in ks]            # thinner leg of each straddle
-            cr = dict(day=day, setup=setup, window=win, thinnest_strike_lots=min(per), total_lots=sum(per))
+            w_ = "final_exit_2345" if win.startswith("final") else win
+            lim = min(leg_vol(a, k, w_) / w for a, k, w in legs)
+            cr = dict(day=day, setup=setup, window=win, total_leg_lots=sum(leg_vol(a, k, w_) for a, k, _ in legs))
             for p in PARTICIPATION:
-                cr[f"cap_equal_split_{int(p * 100)}pct"] = p * min(per) * len(ks)
+                cr[f"cap_{int(p * 100)}pct"] = p * lim
             cap_rows.append(cr)
 
 df = pd.DataFrame(rows)
@@ -206,6 +224,10 @@ if len(df):
         if (col, "three_strikes") in w and (col, "single_atm") in w:
             d = (w[(col, "three_strikes")] - w[(col, "single_atm")]).dropna()
             pair[col] = dict(days=len(d), three_minus_single_mean=d.mean(), t=tstat(d))
+        for alt in ("atm_otm_2", "atm_otm_3"):
+            if (col, alt) in w and (col, "single_atm") in w:
+                d = (w[(col, alt)] - w[(col, "single_atm")]).dropna()
+                pair[f"{col}_{alt}"] = dict(days=len(d), minus_single_mean=d.mean(), t=tstat(d))
 else:
     pair = {}
 summ.to_csv(os.path.join(out_dir, "spread_summary.csv"), index=False)
@@ -213,7 +235,7 @@ summ.to_csv(os.path.join(out_dir, "spread_summary.csv"), index=False)
 csum = []
 for (setup, win), g in cap.groupby(["setup", "window"]):
     r = dict(setup=setup, window=win, days=len(g))
-    for col in [c for c in g.columns if c.startswith("cap_")] + ["total_lots", "thinnest_strike_lots"]:
+    for col in [c for c in g.columns if c.startswith("cap_")] + ["total_leg_lots"]:
         r[f"{col}_median"] = g[col].median()
         r[f"{col}_p10"] = g[col].quantile(0.10)
         r[f"{col}_min"] = g[col].min()
