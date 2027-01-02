@@ -56,8 +56,9 @@ class Api:
 
     def call(self, interval, start, end, stock, exch, product, expiry=None, right="others", strike=""):
         shift = self.shift or dt.timedelta(0)
-        last = None
-        for attempt in range(5):
+        last, rl_waits, attempt = None, 0, -1
+        while attempt < 4:
+            attempt += 1
             self.lim.wait()
             kw = dict(interval=interval, from_date=iso(start + shift), to_date=iso(end + shift),
                       stock_code=stock, exchange_code=exch, product_type=product)
@@ -73,8 +74,16 @@ class Api:
             err = r.get("Error")
             if err:
                 low = str(err).lower()
-                if "limit" in low and ("day" in low or "exceed" in low):
+                if "limit" in low and "day" in low:
                     raise BudgetExhausted(err)
+                if "limit" in low and "exceed" in low:
+                    # usually the per-minute limit (many chains at once): wait and retry;
+                    # give up only if it lasts ~10 minutes
+                    rl_waits += 1
+                    if rl_waits > 10:
+                        raise BudgetExhausted(err)
+                    print(f"  rate limit hit, waiting 60 s ({rl_waits}/10)")
+                    time.sleep(60); attempt -= 1; continue
                 if "session" in low or "token" in low or "unauth" in low:
                     raise SessionError(err)
                 if "no data" in low or "not found" in low:
