@@ -29,6 +29,10 @@ on:
         type: string
         required: false
         default: ""
+      chain:
+        description: "Parallel chain name (P1, P2...). Give chains date ranges that do not overlap."
+        type: string
+        default: "main"
       session_token:
         description: "Today's Breeze session token"
         type: string
@@ -37,7 +41,7 @@ on:
 
 # One Breeze API key for all downloads: run one at a time.
 concurrency:
-  group: breeze-idx-opt
+  group: breeze-idx-opt-${{ inputs.chain }}
   cancel-in-progress: false
 
 permissions:
@@ -97,6 +101,7 @@ jobs:
           BREEZE_API_SECRET: ${{ secrets.BREEZE_API_SECRET }}
           BREEZE_SESSION_TOKEN: ${{ inputs.session_token || secrets.BREEZE_SESSION_TOKEN }}
           MAXD: ${{ inputs.mode == 'test' && '1' || '0' }}
+          PYTHONUNBUFFERED: "1"
         run: >
           python breeze_idx_opt_1sec.py --out out_idxopt --skip-list already_on_drive.txt
           --start "${{ inputs.start_date }}" --end "${{ inputs.end_date }}"
